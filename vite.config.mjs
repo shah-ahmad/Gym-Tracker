@@ -7,6 +7,7 @@ export default defineConfig({
       input: {
         'index': fileURLToPath(new URL('./index.html', import.meta.url)),
         'gym-sessions': fileURLToPath(new URL('./gym-sessions.html', import.meta.url)),
+        'gym-attendance': fileURLToPath(new URL('./gym-attendance.html', import.meta.url)),
         'workouts': fileURLToPath(new URL('./workouts.html', import.meta.url)),
         'exercises': fileURLToPath(new URL('./exercises.html', import.meta.url)),
         'water': fileURLToPath(new URL('./water.html', import.meta.url)),
