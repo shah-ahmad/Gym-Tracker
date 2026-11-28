@@ -17,3 +17,12 @@ html[data-theme=dark] .muscle-visual{background:#203a40;border-color:#36575e}htm
 .form-hint{font-size:12px;color:#476770;margin:0 0 16px}
 
 .attendance-status{font-size:18px;font-weight:600;margin:0 0 12px}.primary-action:disabled{opacity:.5;cursor:not-allowed}
+
+.app-toast.success{background:#1F6B3A}.app-toast.error{background:#8B2E22}.app-toast.info{background:#183B45}
+.loading-spinner,.loading-message::before{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gt-spin .7s linear infinite;vertical-align:-.15em;box-sizing:border-box}
+.loading-message::before{content:"";margin-right:10px}
+@keyframes gt-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.loading-spinner,.loading-message::before{animation-duration:2.4s}}
+.loading-row{display:flex;align-items:center;gap:10px;padding:16px 0;color:#476770;margin:0}
+.empty-state{padding:24px;text-align:center;border:1px dashed #B5D1CD;border-radius:12px;background:#F3F8F7;color:#476770}.empty-state strong{display:block;color:#183B45;font-size:16px;margin-bottom:6px}.empty-state p{margin:0 0 12px}.empty-state :last-child{margin-bottom:0}
+button[aria-busy="true"]{cursor:progress}.app-error{border-radius:8px}
