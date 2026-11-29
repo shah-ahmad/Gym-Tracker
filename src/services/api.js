@@ -5,7 +5,7 @@
 import { API_BASE_URL } from './config.js';
 
 export { API_BASE_URL };
-const TOKEN_KEY = 'gym-tracker-token';
+export const TOKEN_KEY = 'gym-tracker-token';
 
 export function getToken() {
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }

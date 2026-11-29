@@ -1,3 +1,4 @@
+import './services/guard.js';
 import {muscleInfo,muscleDiagram} from './components/muscles.js';
 import {STORAGE_KEY,today,uid,initialState,loadState,persist,number,validDate,volume,weekDates,completeSession} from './services/model.js';
 const $=(q,root=document)=>root.querySelector(q),$$=(q,root=document)=>[...root.querySelectorAll(q)];

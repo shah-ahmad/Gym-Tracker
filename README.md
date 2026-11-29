@@ -119,6 +119,13 @@ npm run dev
 
 The frontend reads the backend address from one environment variable, `VITE_API_URL`, in [src/services/config.js](src/services/config.js). Copy `.env.example` to `.env` in the project root and change the value if the backend is not on `http://localhost:8000` (the default). Restart `npm run dev` after changing it. Code that talks to the backend imports `API_BASE_URL` from `src/services/config.js` (or uses `src/services/api.js`) instead of writing the URL itself.
 
+### Accounts and login
+
+- `login.html` and `register.html` talk to the backend (`/api/auth/login`, `/api/auth/register`), so start the backend first (see `backend/README.md`).
+- After login the JWT is stored in `localStorage` under `gym-tracker-token` and sent as `Authorization: Bearer <token>` by `src/services/api.js`.
+- Every app page imports `src/services/guard.js` (first line of `src/app.js`). Without a valid token it redirects to `login.html?next=<page>` and returns there after login. A token the backend rejects, or one past its expiry, logs the user out.
+- The **Log out** button at the bottom of the sidebar clears the token. Logging out in one tab logs out the other open tabs too.
+
 Open the URL printed in the terminal. If the repository is already cloned, open the **Gym-Tracker** folder in VS Code and run `npm install` and `npm run dev` there.
 
 > An npm error saying `package.json` cannot be found means the terminal is in the wrong folder. Enter the cloned `Gym-Tracker` directory first.
@@ -157,24 +164,31 @@ Gym-Tracker/
 │   │   ├── goals.html          # Fitness goals
 │   │   ├── profile.html        # Profile
 │   │   ├── settings.html       # Settings
+│   │   ├── login.html / .js    # Login form
+│   │   ├── register.html / .js # Registration form
 │   │   ├── workouts.css        # Workout page styles
 │   │   └── exercises.css       # Exercise page styles
 │   ├── components/
+│   │   ├── auth-form.js        # Field errors and busy state for login/register
 │   │   └── muscles.js          # Exercise anatomy mappings and SVG muscle diagrams
 │   ├── services/
 │   │   ├── model.js            # State, persistence, validation, and calculations
-│   │   └── api.js              # Fetch client for the FastAPI backend
+│   │   ├── config.js           # Backend URL from VITE_API_URL
+│   │   ├── api.js              # Fetch client for the FastAPI backend
+│   │   ├── auth.js             # Register, login, logout, token checks
+│   │   └── guard.js            # Redirects logged-out users to Login
 │   ├── shared/
 │   │   └── styles/             # Shared UI styles used by every page
 │   │       ├── styles.css          # Base styles
 │   │       ├── theme.css           # Colors, materials, and sizing
 │   │       ├── features.css        # Forms, tables, and tracking layouts
-│   │       └── app.css             # Interactive controls and appearance preferences
+│   │       ├── app.css             # Interactive controls and appearance preferences
+│   │       └── auth.css            # Login and register pages
 │   └── app.js              # Page rendering, forms, dialogs, and interactions
 ├── tests/
 │   └── model.test.mjs      # Automated model tests
 ├── backend/                # FastAPI backend (see backend/README.md)
-├── vite.config.mjs         # Eleven-page build configuration
+├── vite.config.mjs         # Page build configuration
 ├── package.json            # Scripts and dependencies
 ├── package-lock.json       # Locked dependencies
 ├── LUCIDE-LICENSE.txt      # Icon license
