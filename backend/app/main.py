@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine, Base, SessionLocal
 from app import models  # noqa: F401  (registers every table before create_all)
-from app.routers import auth, users, exercises
+from app.routers import auth, users, exercises, gym
 from app.seed import seed_exercises
 
 Base.metadata.create_all(bind=engine)
@@ -25,6 +25,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(exercises.router)
+app.include_router(gym.router)
 
 
 @app.get("/")

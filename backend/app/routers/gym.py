@@ -1,0 +1,108 @@
+from datetime import date, datetime, time, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.gym_session import GymSession
+from app.models.user import User
+from app.schemas.gym_session import GymSessionResponse, GymWeeklyStats
+from app.utils.dependencies import get_current_user
+
+router = APIRouter(prefix="/api/gym", tags=["Gym Sessions"])
+
+
+def as_utc(value: datetime) -> datetime:
+    """Some databases (e.g. SQLite) return datetimes without a timezone."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def get_open_session(user: User, db: Session) -> GymSession | None:
+    return (
+        db.query(GymSession)
+        .filter(GymSession.user_id == user.id, GymSession.check_out.is_(None))
+        .order_by(GymSession.check_in.desc())
+        .first()
+    )
+
+
+@router.post("/check-in", response_model=GymSessionResponse, status_code=status.HTTP_201_CREATED)
+def check_in(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Start a gym session. Only one open session per user."""
+    if get_open_session(current_user, db):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You are already checked in")
+
+    session = GymSession(user_id=current_user.id, check_in=datetime.now(timezone.utc))
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+@router.post("/check-out", response_model=GymSessionResponse)
+def check_out(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """End the open gym session and calculate its duration in minutes."""
+    session = get_open_session(current_user, db)
+    if session is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You are not checked in")
+
+    now = datetime.now(timezone.utc)
+    session.check_out = now
+    session.duration = int((now - as_utc(session.check_in)).total_seconds() // 60)
+
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+@router.get("/current", response_model=GymSessionResponse | None)
+def current_session(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The open session, or null if the user is not at the gym."""
+    return get_open_session(current_user, db)
+
+
+@router.get("/history", response_model=list[GymSessionResponse])
+def gym_history(
+    limit: int = Query(default=30, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The logged-in user's gym sessions, newest first."""
+    return (
+        db.query(GymSession)
+        .filter(GymSession.user_id == current_user.id)
+        .order_by(GymSession.check_in.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@router.get("/weekly", response_model=GymWeeklyStats)
+def weekly_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Number of gym sessions and minutes this week (Monday to today, UTC)."""
+    today = datetime.now(timezone.utc).date()
+    week_start: date = today - timedelta(days=today.weekday())
+    start = datetime.combine(week_start, time.min, tzinfo=timezone.utc)
+
+    sessions = (
+        db.query(GymSession)
+        .filter(GymSession.user_id == current_user.id, GymSession.check_in >= start)
+        .all()
+    )
+    return GymWeeklyStats(
+        week_start=week_start,
+        sessions=len(sessions),
+        total_minutes=sum(s.duration or 0 for s in sessions),
+    )
