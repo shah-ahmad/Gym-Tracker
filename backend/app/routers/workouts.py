@@ -1,0 +1,138 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.exercise import Exercise
+from app.models.user import User
+from app.models.workout import STATUS_COMPLETED, Workout, WorkoutExercise
+from app.schemas.workout import (
+    WorkoutCreate,
+    WorkoutResponse,
+    WorkoutStatus,
+    WorkoutUpdate,
+)
+from app.utils.dependencies import get_current_user
+
+router = APIRouter(prefix="/api/workouts", tags=["Workouts"])
+
+
+# ---------- helpers ----------
+
+def get_owned_workout(workout_id: int, user: User, db: Session) -> Workout:
+    """Return the workout only if it belongs to the user.
+
+    Another user's workout gives 404 (not 403), so nobody can find out
+    which ids exist.
+    """
+    workout = (
+        db.query(Workout)
+        .filter(Workout.id == workout_id, Workout.user_id == user.id)
+        .first()
+    )
+    if workout is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workout not found")
+    return workout
+
+
+def ensure_exercise_exists(exercise_id: int, db: Session) -> None:
+    if db.get(Exercise, exercise_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Exercise {exercise_id} not found",
+        )
+
+
+# ---------- workouts CRUD ----------
+
+@router.get("", response_model=list[WorkoutResponse])
+def list_workouts(
+    status_filter: WorkoutStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The logged-in user's workouts, newest first."""
+    query = db.query(Workout).filter(Workout.user_id == current_user.id)
+    if status_filter:
+        query = query.filter(Workout.status == status_filter)
+    return (
+        query.order_by(Workout.date.desc(), Workout.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
+@router.post("", response_model=WorkoutResponse, status_code=status.HTTP_201_CREATED)
+def create_workout(
+    workout_in: WorkoutCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create a workout, optionally with a first list of exercises."""
+    for item in workout_in.exercises:
+        ensure_exercise_exists(item.exercise_id, db)
+
+    data = workout_in.model_dump(exclude={"exercises"}, exclude_none=True)  # no date -> today
+    workout = Workout(**data, user_id=current_user.id)
+    workout.exercises = [WorkoutExercise(**item.model_dump()) for item in workout_in.exercises]
+
+    db.add(workout)
+    db.commit()
+    db.refresh(workout)
+    return workout
+
+
+@router.get("/{workout_id}", response_model=WorkoutResponse)
+def read_workout(
+    workout_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_owned_workout(workout_id, current_user, db)
+
+
+@router.put("/{workout_id}", response_model=WorkoutResponse)
+def update_workout(
+    workout_id: int,
+    workout_in: WorkoutUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change name, date, duration and/or status. Only sent fields are changed."""
+    workout = get_owned_workout(workout_id, current_user, db)
+    changes = workout_in.model_dump(exclude_unset=True)
+
+    if "name" in changes and changes["name"] is None:
+        raise HTTPException(status_code=422, detail="name cannot be null")
+    if "date" in changes and changes["date"] is None:
+        raise HTTPException(status_code=422, detail="date cannot be null")
+    if "status" in changes:
+        if changes["status"] is None:
+            raise HTTPException(status_code=422, detail="status cannot be null")
+        if changes["status"] == STATUS_COMPLETED and workout.status != STATUS_COMPLETED:
+            workout.completed_at = datetime.now(timezone.utc)
+        elif changes["status"] != STATUS_COMPLETED:
+            workout.completed_at = None
+
+    for field, value in changes.items():
+        setattr(workout, field, value)
+
+    db.commit()
+    db.refresh(workout)
+    return workout
+
+
+@router.delete("/{workout_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_workout(
+    workout_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    workout = get_owned_workout(workout_id, current_user, db)
+    db.delete(workout)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
