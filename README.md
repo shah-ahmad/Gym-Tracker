@@ -115,6 +115,10 @@ npm install
 npm run dev
 ```
 
+### Backend URL
+
+The frontend reads the backend address from one environment variable, `VITE_API_URL`, in [src/services/config.js](src/services/config.js). Copy `.env.example` to `.env` in the project root and change the value if the backend is not on `http://localhost:8000` (the default). Restart `npm run dev` after changing it. Code that talks to the backend imports `API_BASE_URL` from `src/services/config.js` (or uses `src/services/api.js`) instead of writing the URL itself.
+
 Open the URL printed in the terminal. If the repository is already cloned, open the **Gym-Tracker** folder in VS Code and run `npm install` and `npm run dev` there.
 
 > An npm error saying `package.json` cannot be found means the terminal is in the wrong folder. Enter the cloned `Gym-Tracker` directory first.

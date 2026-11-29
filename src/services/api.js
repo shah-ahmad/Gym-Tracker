@@ -1,7 +1,10 @@
 // Small client for the FastAPI backend (see backend/README.md).
 // Pages call these helpers instead of using fetch() directly.
+// The backend address comes from config.js (VITE_API_URL).
 
-export const API_BASE_URL = import.meta.env?.VITE_API_URL ?? 'http://localhost:8000';
+import { API_BASE_URL } from './config.js';
+
+export { API_BASE_URL };
 const TOKEN_KEY = 'gym-tracker-token';
 
 export function getToken() {

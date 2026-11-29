@@ -35,6 +35,8 @@ const redirectHome = (req, res, next) => {
 
 export default defineConfig({
   root: fromRoot('./src'),
+  // Read .env / .env.local (e.g. VITE_API_URL) from the project root, not src/.
+  envDir: fromRoot('./'),
   publicDir: false,
   plugins: [
     {
