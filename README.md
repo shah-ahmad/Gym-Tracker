@@ -68,7 +68,7 @@ The starter library contains these thirteen exercise mappings:
 | Leg press | Quadriceps and gluteus maximus |
 | Plank | Abdominal region, representing rectus and transverse abdominis |
 
-Built-in descriptions and muscle mappings are defined in `muscles.js`. Matching uses the exercise name. Custom or renamed exercises without a recognized name use a general map for their selected muscle group. Saved descriptions, equipment, secondary-muscle text, and notes take precedence over the corresponding built-in text when provided; editing those fields does not redraw the anatomical mapping.
+Built-in descriptions and muscle mappings are defined in `src/components/muscles.js`. Matching uses the exercise name. Custom or renamed exercises without a recognized name use a general map for their selected muscle group. Saved descriptions, equipment, secondary-muscle text, and notes take precedence over the corresponding built-in text when provided; editing those fields does not redraw the anatomical mapping.
 
 ## Typical workflow
 
@@ -140,32 +140,41 @@ Vite builds all eleven HTML entry points and shared assets into `dist/`. The pre
 
 ```text
 Gym-Tracker/
-├── index.html          # Dashboard shell
-├── workouts.html       # Workout-plan shell
-├── exercises.html      # Exercise-library shell
-├── gym-sessions.html   # Session shell
-├── water.html          # Hydration shell
-├── weight.html         # Body-weight shell
-├── statistics.html     # Statistics shell
-├── history.html        # Session-history shell
-├── goals.html          # Fitness-goal shell
-├── profile.html        # Profile shell
-├── settings.html       # Settings shell
-├── app.js              # Page rendering, forms, dialogs, and interactions
-├── model.js            # State, persistence, validation, and calculations
-├── muscles.js          # Exercise anatomy mappings and SVG muscle diagrams
-├── model.test.mjs      # Automated model tests
-├── app.css             # Interactive controls and appearance preferences
-├── features.css        # Shared forms, tables, and tracking layouts
-├── theme.css           # Shared color, material, and sizing rules
-├── styles.css          # Base styles
-├── workouts.css        # Workout layout styles
-├── exercises.css       # Exercise layout styles
-├── vite.config.mjs     # Eleven-page build configuration
-├── package.json        # Scripts and dependencies
-├── package-lock.json   # Locked dependencies
-├── LUCIDE-LICENSE.txt  # Icon license
-├── test.txt            # Initial repository workflow test file
+├── src/
+│   ├── pages/              # One HTML file per page (Vite root)
+│   │   ├── index.html          # Dashboard
+│   │   ├── workouts.html       # Workout plans
+│   │   ├── exercises.html      # Exercise library
+│   │   ├── gym-sessions.html   # Sessions
+│   │   ├── water.html          # Hydration
+│   │   ├── weight.html         # Body weight
+│   │   ├── statistics.html     # Statistics
+│   │   ├── history.html        # Session history
+│   │   ├── goals.html          # Fitness goals
+│   │   ├── profile.html        # Profile
+│   │   ├── settings.html       # Settings
+│   │   ├── workouts.css        # Workout page styles
+│   │   └── exercises.css       # Exercise page styles
+│   ├── components/
+│   │   └── muscles.js          # Exercise anatomy mappings and SVG muscle diagrams
+│   ├── services/
+│   │   ├── model.js            # State, persistence, validation, and calculations
+│   │   └── api.js              # Fetch client for the FastAPI backend
+│   ├── shared/
+│   │   └── styles/             # Shared UI styles used by every page
+│   │       ├── styles.css          # Base styles
+│   │       ├── theme.css           # Colors, materials, and sizing
+│   │       ├── features.css        # Forms, tables, and tracking layouts
+│   │       └── app.css             # Interactive controls and appearance preferences
+│   └── app.js              # Page rendering, forms, dialogs, and interactions
+├── tests/
+│   └── model.test.mjs      # Automated model tests
+├── backend/                # FastAPI backend (see backend/README.md)
+├── vite.config.mjs         # Eleven-page build configuration
+├── package.json            # Scripts and dependencies
+├── package-lock.json       # Locked dependencies
+├── LUCIDE-LICENSE.txt      # Icon license
+├── test.txt                # Initial repository workflow test file
 └── README.md
 ```
 

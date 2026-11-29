@@ -1,5 +1,5 @@
-import {muscleInfo,muscleDiagram} from './muscles.js';
-import {STORAGE_KEY,today,uid,initialState,loadState,persist,number,validDate,volume,weekDates,completeSession} from './model.js';
+import {muscleInfo,muscleDiagram} from './components/muscles.js';
+import {STORAGE_KEY,today,uid,initialState,loadState,persist,number,validDate,volume,weekDates,completeSession} from './services/model.js';
 const $=(q,root=document)=>root.querySelector(q),$$=(q,root=document)=>[...root.querySelectorAll(q)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state;try{state=loadState(localStorage);}catch(e){const box=document.createElement('p');box.className='app-error';box.textContent=e.message;document.querySelector('main').prepend(box);throw e;}
