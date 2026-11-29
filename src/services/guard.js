@@ -25,12 +25,14 @@ if (!isAuthenticated()) {
   await new Promise(() => {});
 }
 
-fetchCurrentUser().catch((error) => {
+/** The logged-in user's profile ({ id, email, first_name, ... }), or null if it could not be loaded. */
+export const currentUser = fetchCurrentUser().catch((error) => {
   if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
     logout();
     goToLogin('expired');
   }
   // Network errors: keep the page usable; the next API call will report them.
+  return null;
 });
 
 document.addEventListener('click', (event) => {

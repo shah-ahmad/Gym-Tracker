@@ -1,0 +1,19 @@
+/* Styles for the API-driven pages (dashboard, workouts). Builds on features.css. */
+.dash-card{min-height:168px}
+.dash-card-title{font-size:13px;font-weight:600;color:#476770}
+.dash-card-body{display:flex;flex-direction:column;gap:8px;flex:1}
+.dash-card-body strong{font-size:24px;line-height:1.2;color:#183B45;overflow-wrap:anywhere}
+.dash-card-body .primary-action{align-self:flex-start;margin-top:auto}
+.dash-card-body progress{width:100%;height:8px;accent-color:#328A83}
+.dash-card.is-sample{border-style:dashed}
+.dash-loading{margin:0;color:#476770;font-size:13px}
+.dash-error{margin:0;color:#873D32;font-size:13px;line-height:1.5}
+.dash-sample{margin:0;font-size:11px;color:#476770;line-height:1.5}
+.sample-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#fff4dc;color:#7a5410;border:1px solid #efd9a7;font-size:11px;font-weight:600;white-space:nowrap}
+.status-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;background:#eef4f7;color:#183B45;border:1px solid #c9dbe2}
+.status-badge[data-status=completed]{background:#e7f5f1;color:#1f5f58;border-color:#bad7d2}
+.status-badge[data-status=planned]{background:#eef0fb;color:#38407a;border-color:#cdd2f0}
+.panel-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.panel-heading h2{margin:0}
+.panel-heading a{color:#287970;font-weight:600;font-size:13px}
+.empty-state{margin:0;padding:24px;text-align:center;color:#476770;background:#f3f8f7;border:1px dashed #c3dbd7;border-radius:8px}
