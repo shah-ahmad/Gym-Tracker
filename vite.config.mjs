@@ -19,6 +19,7 @@ const pages = [
   'profile',
   'settings',
   'register',
+  'login',
 ];
 
 const fromRoot = (path) => fileURLToPath(new URL(path, import.meta.url));

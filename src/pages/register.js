@@ -1,12 +1,21 @@
-import { register, describeAuthError } from '../services/auth.js';
+import { register, describeAuthError, isAuthenticated, safeNextPage } from '../services/auth.js';
 import { EMAIL_PATTERN, showFieldErrors, setFormMessage, setBusy, clearErrorsOnInput } from '../components/auth-form.js';
 
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt only uses the first 72 bytes
 const MAX_NAME = 100;
 
+const params = new URLSearchParams(location.search);
+const next = params.has('next') ? safeNextPage(params.get('next')) : null;
+
+// Already logged in: nothing to do here.
+if (isAuthenticated()) location.replace(next || 'index.html');
+
 const form = document.querySelector('[data-form="register"]');
 clearErrorsOnInput(form);
+
+const loginLink = document.querySelector('[data-link="login"]');
+if (loginLink && next) loginLink.search = `?next=${encodeURIComponent(next)}`;
 
 function readForm() {
   return {
@@ -43,8 +52,6 @@ form.addEventListener('submit', async (event) => {
   setBusy(form, true, 'Creating account…');
   try {
     await register(values);
-    form.reset();
-    setFormMessage(form, 'Account created. You can now log in.', 'success');
   } catch (error) {
     const { message, fields } = describeAuthError(error);
     setBusy(form, false);
@@ -52,5 +59,8 @@ form.addEventListener('submit', async (event) => {
     setFormMessage(form, message);
     return;
   }
-  setBusy(form, false);
+  // Account created: go to Login with a confirmation message.
+  const query = new URLSearchParams({ registered: '1' });
+  if (next) query.set('next', next);
+  location.replace(`login.html?${query}`);
 });
