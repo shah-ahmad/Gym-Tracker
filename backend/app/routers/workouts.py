@@ -15,6 +15,7 @@ from app.schemas.workout import (
     WorkoutExerciseUpdate,
     WorkoutResponse,
     WorkoutStatus,
+    WorkoutSummary,
     WorkoutUpdate,
 )
 from app.utils.dependencies import get_current_user
@@ -55,6 +56,18 @@ def ensure_exercise_exists(exercise_id: int, db: Session) -> None:
         )
 
 
+def to_summary(workout: Workout) -> WorkoutSummary:
+    return WorkoutSummary(
+        id=workout.id,
+        name=workout.name,
+        date=workout.date,
+        duration=workout.duration,
+        status=workout.status,
+        exercise_count=len(workout.exercises),
+        total_volume=sum(e.sets * e.reps * e.weight for e in workout.exercises),
+    )
+
+
 # ---------- workouts CRUD ----------
 
 @router.get("", response_model=list[WorkoutResponse])
@@ -75,6 +88,24 @@ def list_workouts(
         .limit(limit)
         .all()
     )
+
+
+# Must stay above "/{workout_id}" so "history" is not read as an id
+@router.get("/history", response_model=list[WorkoutSummary])
+def workout_history(
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Completed workouts of the logged-in user, most recent first."""
+    workouts = (
+        db.query(Workout)
+        .filter(Workout.user_id == current_user.id, Workout.status == STATUS_COMPLETED)
+        .order_by(Workout.date.desc(), Workout.completed_at.desc(), Workout.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [to_summary(w) for w in workouts]
 
 
 @router.post("", response_model=WorkoutResponse, status_code=status.HTTP_201_CREATED)
