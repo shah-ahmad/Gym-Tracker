@@ -9,6 +9,9 @@ from app.models.user import User
 from app.models.workout import STATUS_COMPLETED, Workout, WorkoutExercise
 from app.schemas.workout import (
     WorkoutCreate,
+    WorkoutExerciseCreate,
+    WorkoutExerciseResponse,
+    WorkoutExerciseUpdate,
     WorkoutResponse,
     WorkoutStatus,
     WorkoutUpdate,
@@ -34,6 +37,13 @@ def get_owned_workout(workout_id: int, user: User, db: Session) -> Workout:
     if workout is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workout not found")
     return workout
+
+
+def get_workout_exercise(workout: Workout, item_id: int) -> WorkoutExercise:
+    for item in workout.exercises:
+        if item.id == item_id:
+            return item
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exercise entry not found in this workout")
 
 
 def ensure_exercise_exists(exercise_id: int, db: Session) -> None:
@@ -134,5 +144,65 @@ def delete_workout(
 ):
     workout = get_owned_workout(workout_id, current_user, db)
     db.delete(workout)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- exercises inside a workout ----------
+
+@router.post(
+    "/{workout_id}/exercises",
+    response_model=WorkoutExerciseResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_exercise_to_workout(
+    workout_id: int,
+    item_in: WorkoutExerciseCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Add an exercise with sets, reps and weight to a workout."""
+    workout = get_owned_workout(workout_id, current_user, db)
+    ensure_exercise_exists(item_in.exercise_id, db)
+
+    item = WorkoutExercise(**item_in.model_dump(), workout_id=workout.id)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.put("/{workout_id}/exercises/{item_id}", response_model=WorkoutExerciseResponse)
+def update_workout_exercise(
+    workout_id: int,
+    item_id: int,
+    item_in: WorkoutExerciseUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change sets, reps and/or weight of one exercise in a workout."""
+    workout = get_owned_workout(workout_id, current_user, db)
+    item = get_workout_exercise(workout, item_id)
+
+    for field, value in item_in.model_dump(exclude_unset=True).items():
+        if value is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be null")
+        setattr(item, field, value)
+
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/{workout_id}/exercises/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_workout_exercise(
+    workout_id: int,
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    workout = get_owned_workout(workout_id, current_user, db)
+    item = get_workout_exercise(workout, item_id)
+    workout.exercises.remove(item)  # delete-orphan removes the row
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
