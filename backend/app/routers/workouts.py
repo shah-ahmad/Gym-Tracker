@@ -8,6 +8,7 @@ from app.models.exercise import Exercise
 from app.models.user import User
 from app.models.workout import STATUS_COMPLETED, Workout, WorkoutExercise
 from app.schemas.workout import (
+    WorkoutComplete,
     WorkoutCreate,
     WorkoutExerciseCreate,
     WorkoutExerciseResponse,
@@ -206,3 +207,27 @@ def remove_workout_exercise(
     workout.exercises.remove(item)  # delete-orphan removes the row
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- complete ----------
+
+@router.post("/{workout_id}/complete", response_model=WorkoutResponse)
+def complete_workout(
+    workout_id: int,
+    body: WorkoutComplete | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mark a workout as completed. Optionally send the duration in minutes."""
+    workout = get_owned_workout(workout_id, current_user, db)
+    if workout.status == STATUS_COMPLETED:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Workout is already completed")
+
+    workout.status = STATUS_COMPLETED
+    workout.completed_at = datetime.now(timezone.utc)
+    if body is not None and body.duration is not None:
+        workout.duration = body.duration
+
+    db.commit()
+    db.refresh(workout)
+    return workout
