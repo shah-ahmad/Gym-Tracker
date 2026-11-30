@@ -81,3 +81,22 @@ a.small-button{display:inline-block;text-decoration:none}
 .wf-row .cell-label{display:block}
 .wf-row .icon-remove{align-self:end}
 }
+/* Workout detail + history */
+.workout-name a{color:#183B45;text-decoration:none}
+.workout-name a:hover{color:#287970;text-decoration:underline}
+.dash-card-body td a,.feature-panel td a:not(.small-button){color:#183B45}
+.page-heading h1{overflow-wrap:anywhere}
+.page-heading p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.page-actions .primary-action{padding:8px 14px;cursor:pointer}
+.page-actions .small-button{padding:8px 14px;font-size:13px}
+.detail-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.detail-table tfoot th,.detail-table tfoot td{font-weight:700;background:#e7f1ef;border-bottom:0}
+@media(max-width:700px){
+.detail-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.detail-table,.detail-table tbody,.detail-table tfoot,.detail-table tr,.detail-table td,.detail-table tfoot th{display:block;width:100%}
+.detail-table tr{padding:12px 0;border-bottom:1px solid #D5E7E4}
+.detail-table td,.detail-table tfoot th{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;font-size:13px;text-align:left}
+.detail-table td:empty{display:none}
+.detail-table td[data-label]::before{content:attr(data-label);color:#476770;font-weight:500}
+.detail-table tfoot tr{padding:12px;border-radius:8px}
+}

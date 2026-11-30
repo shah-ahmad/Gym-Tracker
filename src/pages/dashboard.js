@@ -69,7 +69,7 @@ function todayCard(workout) {
   }
   const parts = [`${workout.exercises.length} exercise${workout.exercises.length === 1 ? '' : 's'}`];
   if (workout.duration) parts.push(formatMinutes(workout.duration));
-  return `<strong>${esc(workout.name)}</strong><small>${statusBadge(workout.status)} ${esc(parts.join(' · '))}</small><a class="primary-action" href="workouts.html">View workouts</a>`;
+  return `<strong>${esc(workout.name)}</strong><small>${statusBadge(workout.status)} ${esc(parts.join(' · '))}</small><a class="primary-action" href="workout-detail.html?id=${encodeURIComponent(workout.id)}">View workout</a>`;
 }
 
 function gymCard(stats) {
@@ -93,7 +93,7 @@ function recentTable(workouts) {
   if (!workouts.length) return '<p class="empty-state">No completed workouts yet. Finished workouts will show up here.</p>';
   const rows = workouts.map((w) => `<tr>
       <td>${esc(formatDate(w.date))}</td>
-      <td>${esc(w.name)}</td>
+      <td><a href="workout-detail.html?id=${encodeURIComponent(w.id)}&from=history">${esc(w.name)}</a></td>
       <td>${esc(formatMinutes(w.duration))}</td>
       <td>${w.exercise_count}</td>
       <td>${w.total_volume ? `${formatNumber(w.total_volume, 0)} kg` : '—'}</td>

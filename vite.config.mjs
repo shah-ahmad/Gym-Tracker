@@ -21,6 +21,7 @@ const pages = [
   'register',
   'login',
   'workout-form',
+  'workout-detail',
 ];
 
 const fromRoot = (path) => fileURLToPath(new URL(path, import.meta.url));

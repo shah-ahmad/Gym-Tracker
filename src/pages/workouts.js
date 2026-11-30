@@ -2,9 +2,10 @@
 // loaded from GET /api/workouts with All / Planned / Completed filters.
 
 import { describeAuthError } from '../services/auth.js';
-import { listWorkouts, completeWorkout, deleteWorkout } from '../services/workouts.js';
+import { listWorkouts } from '../services/workouts.js';
 import { esc, todayIso, formatDate, formatMinutes, statusBadge } from '../components/format.js';
-import { openDialog, confirmDialog, toast, showFlash } from '../components/dialog.js';
+import { toast, showFlash } from '../components/dialog.js';
+import { completeWithDialog, deleteWithConfirm } from '../components/workout-actions.js';
 
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -101,46 +102,24 @@ export function mountWorkouts(root) {
   });
 
   async function onComplete(workout, button) {
-    const values = await openDialog({
-      title: 'Mark workout as completed?',
-      message: `“${workout.name}” will move to your workout history.`,
-      bodyHtml: `<label class="field">Duration (minutes, optional)<input name="duration" type="number" inputmode="numeric" min="0" max="1440" step="1" value="${workout.duration ?? ''}"></label>`,
-      confirmLabel: 'Mark completed',
-      validate: ({ duration }) => (duration === '' || (/^\d+$/.test(duration) && Number(duration) <= 1440) ? '' : 'Enter whole minutes between 0 and 1440, or leave it empty.'),
-    });
-    if (!values) return;
     button.disabled = true;
-    try {
-      const updated = await completeWorkout(workout.id, values.duration === '' ? undefined : Number(values.duration));
-      state.items = state.filter === 'planned'
-        ? state.items.filter((w) => w.id !== workout.id)
-        : state.items.map((w) => (w.id === workout.id ? updated : w));
-      draw();
-      toast(`“${workout.name}” marked as completed.`);
-    } catch (error) {
-      button.disabled = false;
-      toast(describeAuthError(error).message);
-    }
+    const updated = await completeWithDialog(workout);
+    button.disabled = false;
+    if (!updated) return;
+    state.items = state.filter === 'planned'
+      ? state.items.filter((w) => w.id !== workout.id)
+      : state.items.map((w) => (w.id === workout.id ? updated : w));
+    draw();
   }
 
   async function onDelete(workout, button) {
-    const ok = await confirmDialog({
-      title: 'Delete workout?',
-      message: `“${workout.name}” and its recorded exercises will be deleted. This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
     button.disabled = true;
-    try {
-      await deleteWorkout(workout.id);
-      state.items = state.items.filter((w) => w.id !== workout.id);
-      draw();
-      toast(`“${workout.name}” deleted.`);
-    } catch (error) {
-      button.disabled = false;
-      toast(describeAuthError(error).message);
-    }
+    const deleted = await deleteWithConfirm(workout);
+    button.disabled = false;
+    if (!deleted) return;
+    state.items = state.items.filter((w) => w.id !== workout.id);
+    draw();
+    toast(`“${workout.name}” deleted.`);
   }
 
   showFlash();
@@ -157,11 +136,12 @@ function row(w) {
   const today = w.date === todayIso() ? ' <span class="today-tag">Today</span>' : '';
   const count = w.exercises?.length ?? 0;
   const actions = [];
+  actions.push(`<a class="small-button" href="workout-detail.html?id=${encodeURIComponent(w.id)}" aria-label="View ${esc(w.name)}">View</a>`);
   actions.push(`<a class="small-button" href="workout-form.html?id=${encodeURIComponent(w.id)}" aria-label="Edit ${esc(w.name)}">Edit</a>`);
   if (w.status === 'planned') actions.push(`<button type="button" class="small-button" data-workout-action="complete" data-id="${w.id}">Mark complete</button>`);
   actions.push(`<button type="button" class="small-button danger-link" data-workout-action="delete" data-id="${w.id}" aria-label="Delete ${esc(w.name)}">Delete</button>`);
   return `<tr data-workout-id="${w.id}">
-    <td class="workout-name">${esc(w.name)}</td>
+    <td class="workout-name"><a href="workout-detail.html?id=${encodeURIComponent(w.id)}">${esc(w.name)}</a></td>
     <td data-label="Date"><span>${esc(formatDate(w.date))}${today}</span></td>
     <td data-label="Duration">${esc(formatMinutes(w.duration))}</td>
     <td data-label="Status">${statusBadge(w.status)}</td>
