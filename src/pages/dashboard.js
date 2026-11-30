@@ -65,7 +65,7 @@ const loadingBody = () => '<p class="dash-loading">Loading…</p>';
 
 function todayCard(workout) {
   if (!workout) {
-    return `<strong>Nothing planned</strong><small>No workout is scheduled for today.</small><a class="primary-action" href="workouts.html">Plan a workout</a>`;
+    return `<strong>Nothing planned</strong><small>No workout is scheduled for today.</small><a class="primary-action" href="workout-form.html">Plan a workout</a>`;
   }
   const parts = [`${workout.exercises.length} exercise${workout.exercises.length === 1 ? '' : 's'}`];
   if (workout.duration) parts.push(formatMinutes(workout.duration));

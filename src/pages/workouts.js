@@ -4,7 +4,7 @@
 import { describeAuthError } from '../services/auth.js';
 import { listWorkouts, completeWorkout, deleteWorkout } from '../services/workouts.js';
 import { esc, todayIso, formatDate, formatMinutes, statusBadge } from '../components/format.js';
-import { openDialog, confirmDialog, toast } from '../components/dialog.js';
+import { openDialog, confirmDialog, toast, showFlash } from '../components/dialog.js';
 
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -26,7 +26,7 @@ export function mountWorkouts(root) {
   root.innerHTML = `
     <div class="feature-heading page-heading">
       <div><h1>Workouts</h1><p>Your planned and completed workouts.</p></div>
-      <div class="page-actions" data-page-actions></div>
+      <div class="page-actions"><a class="primary-action" href="workout-form.html">+ New workout</a></div>
     </div>
     <section class="feature-panel">
       <div class="filter-tabs" role="group" aria-label="Filter by status">
@@ -143,19 +143,21 @@ export function mountWorkouts(root) {
     }
   }
 
+  showFlash();
   load();
 }
 
 function emptyMessage(filter) {
-  if (filter === 'planned') return 'No planned workouts.';
+  if (filter === 'planned') return 'No planned workouts. <a href="workout-form.html">Plan one</a>.';
   if (filter === 'completed') return 'No completed workouts yet.';
-  return 'No workouts yet.';
+  return 'No workouts yet. <a href="workout-form.html">Create your first workout</a>.';
 }
 
 function row(w) {
   const today = w.date === todayIso() ? ' <span class="today-tag">Today</span>' : '';
   const count = w.exercises?.length ?? 0;
   const actions = [];
+  actions.push(`<a class="small-button" href="workout-form.html?id=${encodeURIComponent(w.id)}" aria-label="Edit ${esc(w.name)}">Edit</a>`);
   if (w.status === 'planned') actions.push(`<button type="button" class="small-button" data-workout-action="complete" data-id="${w.id}">Mark complete</button>`);
   actions.push(`<button type="button" class="small-button danger-link" data-workout-action="delete" data-id="${w.id}" aria-label="Delete ${esc(w.name)}">Delete</button>`);
   return `<tr data-workout-id="${w.id}">

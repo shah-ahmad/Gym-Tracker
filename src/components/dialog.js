@@ -52,6 +52,21 @@ export async function confirmDialog(options) {
   return (await openDialog(options)) !== null;
 }
 
+const FLASH_KEY = 'gym-tracker-flash';
+
+/** Remember a message to show as a toast on the next page (e.g. after saving and redirecting). */
+export function setFlash(message) {
+  try { sessionStorage.setItem(FLASH_KEY, message); } catch { /* storage blocked: skip the message */ }
+}
+
+/** Show (and clear) a message left by setFlash() on the previous page. */
+export function showFlash() {
+  try {
+    const message = sessionStorage.getItem(FLASH_KEY);
+    if (message) { sessionStorage.removeItem(FLASH_KEY); toast(message); }
+  } catch { /* ignore */ }
+}
+
 let toastTimer;
 /** Short status message at the bottom of the screen. */
 export function toast(message) {

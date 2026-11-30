@@ -20,6 +20,7 @@ const pages = [
   'settings',
   'register',
   'login',
+  'workout-form',
 ];
 
 const fromRoot = (path) => fileURLToPath(new URL(path, import.meta.url));
