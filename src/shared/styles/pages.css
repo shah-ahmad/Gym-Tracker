@@ -17,3 +17,33 @@
 .panel-heading h2{margin:0}
 .panel-heading a{color:#287970;font-weight:600;font-size:13px}
 .empty-state{margin:0;padding:24px;text-align:center;color:#476770;background:#f3f8f7;border:1px dashed #c3dbd7;border-radius:8px}
+.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.page-actions{display:flex;gap:8px;flex-wrap:wrap}
+.page-actions:empty{display:none}
+.filter-tabs{display:inline-flex;gap:4px;padding:4px;margin-bottom:16px;background:#e7f1ef;border-radius:8px}
+.filter-tab{font:inherit;font-size:13px;border:0;background:transparent;color:#183B45;padding:8px 14px;border-radius:6px;cursor:pointer}
+.filter-tab:hover{background:#d5e7e4}
+.filter-tab[aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 1px 2px #183B4520}
+.workout-table td{vertical-align:middle}
+.workout-name{font-weight:600}
+.today-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#328A83;color:#fff;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;vertical-align:1px}
+.row-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:nowrap}
+.small-button.danger-link{color:#873D32;border-color:#f0c9c0}
+.small-button.danger-link:hover{background:#fff0ed}
+.small-button:disabled{opacity:.6;cursor:progress}
+.primary-action.danger-action{border-color:#8f3a2d;background:linear-gradient(#c46a58,#a94a39 55%,#933f30);box-shadow:inset 0 1px 0 #ffffff50,0 2px 0 #7b3427}
+.dialog-actions{display:flex;gap:8px;margin:16px 0 0}
+.load-more{margin-top:8px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Workout table becomes stacked cards on narrow screens so actions stay reachable. */
+@media(max-width:700px){
+.workout-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.workout-table,.workout-table tbody,.workout-table tr,.workout-table td{display:block;width:100%}
+.workout-table tr{padding:12px 0;border-bottom:1px solid #D5E7E4}
+.workout-table tbody tr:hover{background:none}
+.workout-table td{border:0;padding:4px 0;display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.workout-table td[data-label]::before{content:attr(data-label);color:#476770;font-weight:500}
+.workout-table .workout-name{font-size:15px;padding-bottom:6px}
+.workout-table .row-actions-cell{padding-top:8px}
+.workout-table .row-actions{justify-content:flex-start;flex-wrap:wrap}
+}
