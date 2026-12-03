@@ -7,13 +7,14 @@
 // When the backend adds an endpoint, set its flag in ENDPOINTS_READY to true and
 // fill in the API call in the matching loader below.
 
-import { api } from './api.js';
+import { api, ApiError } from './api.js';
 import { PLACEHOLDERS } from './placeholders.js';
+import { waterToday, getWaterGoal } from './water.js';
 
 export const ENDPOINTS_READY = {
   workouts: true, // GET /api/workouts, GET /api/workouts/history
   gym: true, //      GET /api/gym/weekly
-  water: false, //   no water endpoint in the backend yet
+  water: true, //    GET /api/water/today (goal is stored in the browser)
   weight: false, //  no body-weight endpoint in the backend yet
 };
 
@@ -35,13 +36,16 @@ export async function loadWeeklyGym() {
   return real(await api.get('/api/gym/weekly'));
 }
 
-/** Today's water intake: { amountMl, goalMl }. */
+/** Today's water intake: { amountMl, goalMl }. Falls back to sample data if the backend has no water endpoints. */
 export async function loadWater() {
   if (!ENDPOINTS_READY.water) return sample(PLACEHOLDERS.water);
-  // Replace with the real endpoint once it exists, e.g.:
-  // const res = await api.get('/api/water/today');
-  // return real({ amountMl: res.total_ml, goalMl: res.goal_ml });
-  throw new Error('Water endpoint is not connected yet.');
+  try {
+    const res = await waterToday();
+    return real({ amountMl: res.total_ml, goalMl: getWaterGoal() });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return sample(PLACEHOLDERS.water);
+    throw error;
+  }
 }
 
 /** Latest body weight: { valueKg, date, changeKg }. */
