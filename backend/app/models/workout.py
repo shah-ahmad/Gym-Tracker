@@ -50,3 +50,36 @@ class WorkoutExercise(Base):
 
     workout = relationship("Workout", back_populates="exercises")
     exercise = relationship("Exercise", lazy="joined")
+    # Optional per-set detail (e.g. 100 kg x 8, 100 kg x 7, 95 kg x 6).
+    # When empty, every set is `reps` x `weight`. When filled, sets/reps/weight
+    # above hold a summary: number of sets and the top set (heaviest, then most reps).
+    set_details = relationship(
+        "WorkoutSet",
+        back_populates="workout_exercise",
+        cascade="all, delete-orphan",
+        order_by="WorkoutSet.position",
+        lazy="selectin",
+    )
+
+    @property
+    def volume(self) -> float:
+        """Sets x reps x weight, using the individual sets when there are any."""
+        if self.set_details:
+            return sum(s.reps * s.weight for s in self.set_details)
+        return self.sets * self.reps * self.weight
+
+
+class WorkoutSet(Base):
+    """One set of an exercise in a workout (only used when sets differ)."""
+
+    __tablename__ = "workout_sets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    workout_exercise_id = Column(
+        Integer, ForeignKey("workout_exercises.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    position = Column(Integer, nullable=False)  # 1, 2, 3, ...
+    reps = Column(Integer, nullable=False)
+    weight = Column(Float, nullable=False, default=0)  # kg, 0 = bodyweight
+
+    workout_exercise = relationship("WorkoutExercise", back_populates="set_details")

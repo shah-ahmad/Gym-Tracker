@@ -88,13 +88,20 @@ def gym_history(
 
 @router.get("/weekly", response_model=GymWeeklyStats)
 def weekly_stats(
+    tz_offset: int = Query(
+        default=0,
+        ge=-840,
+        le=840,
+        description="Minutes behind UTC, as JavaScript's Date.getTimezoneOffset() gives (e.g. -60 for UTC+1). Default: UTC.",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Number of gym sessions and minutes this week (Monday to today, UTC)."""
-    today = datetime.now(timezone.utc).date()
-    week_start: date = today - timedelta(days=today.weekday())
-    start = datetime.combine(week_start, time.min, tzinfo=timezone.utc)
+    """Number of gym sessions and minutes this week (Monday to now, in the user's time zone)."""
+    shift = timedelta(minutes=tz_offset)
+    local_today = (datetime.now(timezone.utc) - shift).date()
+    week_start: date = local_today - timedelta(days=local_today.weekday())
+    start = datetime.combine(week_start, time.min, tzinfo=timezone.utc) + shift
 
     sessions = (
         db.query(GymSession)

@@ -19,11 +19,11 @@ def test_filter_by_muscle_group_and_search(client, auth):
 
 
 def test_create_exercise_and_duplicate(client, auth):
-    r = client.post("/api/exercises", json={"name": "Face Pull", "muscle_group": "Shoulders"}, headers=auth)
+    r = client.post("/api/exercises", json={"name": "Zercher Squat", "muscle_group": "Legs"}, headers=auth)
     assert r.status_code == 201
-    assert r.json()["muscle_group"] == "shoulders"
+    assert r.json()["muscle_group"] == "legs"
 
-    r = client.post("/api/exercises", json={"name": "face pull", "muscle_group": "shoulders"}, headers=auth)
+    r = client.post("/api/exercises", json={"name": "zercher squat", "muscle_group": "legs"}, headers=auth)
     assert r.status_code == 400
 
 

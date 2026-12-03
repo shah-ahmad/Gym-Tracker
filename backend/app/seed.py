@@ -2,7 +2,9 @@ from sqlalchemy.orm import Session
 
 from app.models.exercise import Exercise
 
-# Small starter library: (name, muscle_group)
+# Starter library: (name, muscle_group).
+# The first block is the original list; the rest match the frontend's exercise
+# library (src/services/exercise-library.js), which adds descriptions and muscle maps.
 DEFAULT_EXERCISES = [
     ("Bench Press", "chest"),
     ("Incline Dumbbell Press", "chest"),
@@ -26,17 +28,144 @@ DEFAULT_EXERCISES = [
     ("Crunch", "core"),
     ("Running", "cardio"),
     ("Cycling", "cardio"),
+    # Chest
+    ("Dumbbell Bench Press", "chest"),
+    ("Incline Barbell Bench Press", "chest"),
+    ("Decline Bench Press", "chest"),
+    ("Smith Machine Bench Press", "chest"),
+    ("Machine Chest Press", "chest"),
+    ("Floor Press", "chest"),
+    ("Dumbbell Fly", "chest"),
+    ("Incline Dumbbell Fly", "chest"),
+    ("Cable Crossover", "chest"),
+    ("Low-to-High Cable Fly", "chest"),
+    ("Pec Deck", "chest"),
+    ("Chest Dip", "chest"),
+    ("Wide Push-Up", "chest"),
+    ("Incline Push-Up", "chest"),
+    ("Decline Push-Up", "chest"),
+    ("Landmine Press", "chest"),
+    ("Svend Press", "chest"),
+    ("Dumbbell Pullover", "chest"),
+    # Back
+    ("Chin-Up", "back"),
+    ("Assisted Pull-Up", "back"),
+    ("Close-Grip Lat Pulldown", "back"),
+    ("Straight-Arm Pulldown", "back"),
+    ("Seated Cable Row", "back"),
+    ("One-Arm Dumbbell Row", "back"),
+    ("T-Bar Row", "back"),
+    ("Pendlay Row", "back"),
+    ("Chest-Supported Row", "back"),
+    ("Machine Row", "back"),
+    ("Meadows Row", "back"),
+    ("Inverted Row", "back"),
+    ("Renegade Row", "back"),
+    ("Rack Pull", "back"),
+    ("Good Morning", "back"),
+    ("Back Extension", "back"),
+    ("Superman", "back"),
+    ("Barbell Shrug", "back"),
+    ("Dumbbell Shrug", "back"),
+    # Shoulders
+    ("Seated Dumbbell Press", "shoulders"),
+    ("Arnold Press", "shoulders"),
+    ("Machine Shoulder Press", "shoulders"),
+    ("Push Press", "shoulders"),
+    ("Z Press", "shoulders"),
+    ("Pike Push-Up", "shoulders"),
+    ("Handstand Push-Up", "shoulders"),
+    ("Front Raise", "shoulders"),
+    ("Cable Lateral Raise", "shoulders"),
+    ("Upright Row", "shoulders"),
+    ("Rear Delt Fly", "shoulders"),
+    ("Reverse Pec Deck", "shoulders"),
+    ("Face Pull", "shoulders"),
+    ("Y-Raise", "shoulders"),
+    ("External Rotation", "shoulders"),
+    ("Cuban Press", "shoulders"),
+    # Arms
+    ("Barbell Curl", "arms"),
+    ("EZ-Bar Curl", "arms"),
+    ("Preacher Curl", "arms"),
+    ("Incline Dumbbell Curl", "arms"),
+    ("Concentration Curl", "arms"),
+    ("Cable Curl", "arms"),
+    ("Spider Curl", "arms"),
+    ("Reverse Curl", "arms"),
+    ("Wrist Curl", "arms"),
+    ("Reverse Wrist Curl", "arms"),
+    ("Farmer's Carry", "arms"),
+    ("Close-Grip Bench Press", "arms"),
+    ("Skull Crusher", "arms"),
+    ("Overhead Triceps Extension", "arms"),
+    ("Triceps Kickback", "arms"),
+    ("Triceps Dip", "arms"),
+    ("Bench Dip", "arms"),
+    ("Diamond Push-Up", "arms"),
+    # Legs
+    ("Front Squat", "legs"),
+    ("Goblet Squat", "legs"),
+    ("Hack Squat", "legs"),
+    ("Pistol Squat", "legs"),
+    ("Bulgarian Split Squat", "legs"),
+    ("Walking Lunge", "legs"),
+    ("Reverse Lunge", "legs"),
+    ("Lateral Lunge", "legs"),
+    ("Step-Up", "legs"),
+    ("Single-Leg Romanian Deadlift", "legs"),
+    ("Sumo Deadlift", "legs"),
+    ("Trap Bar Deadlift", "legs"),
+    ("Hip Thrust", "legs"),
+    ("Glute Bridge", "legs"),
+    ("Cable Kickback", "legs"),
+    ("Hip Abduction Machine", "legs"),
+    ("Hip Adduction Machine", "legs"),
+    ("Leg Extension", "legs"),
+    ("Lying Leg Curl", "legs"),
+    ("Seated Leg Curl", "legs"),
+    ("Nordic Hamstring Curl", "legs"),
+    ("Standing Calf Raise", "legs"),
+    ("Seated Calf Raise", "legs"),
+    ("Wall Sit", "legs"),
+    ("Box Jump", "legs"),
+    ("Kettlebell Swing", "legs"),
+    ("Sled Push", "legs"),
+    ("Burpee", "legs"),
+    # Core
+    ("Sit-Up", "core"),
+    ("Bicycle Crunch", "core"),
+    ("Reverse Crunch", "core"),
+    ("V-Up", "core"),
+    ("Cable Crunch", "core"),
+    ("Lying Leg Raise", "core"),
+    ("Hanging Knee Raise", "core"),
+    ("Hanging Leg Raise", "core"),
+    ("Toes-to-Bar", "core"),
+    ("Flutter Kicks", "core"),
+    ("Russian Twist", "core"),
+    ("Woodchopper", "core"),
+    ("Ab Wheel Rollout", "core"),
+    ("Dragon Flag", "core"),
+    ("Mountain Climber", "core"),
+    ("Side Plank", "core"),
+    ("Hollow Body Hold", "core"),
+    ("Dead Bug", "core"),
+    ("Bird Dog", "core"),
+    ("Pallof Press", "core"),
+    ("L-Sit", "core"),
 ]
 
 
 def seed_exercises(db: Session) -> int:
     """Insert the default exercises that are missing. Returns how many were added."""
-    existing = {name for (name,) in db.query(Exercise.name).all()}
-    new_rows = [
-        Exercise(name=name, muscle_group=group)
-        for name, group in DEFAULT_EXERCISES
-        if name not in existing
-    ]
+    # Case-insensitive, so "Face pull" added by a user is not seeded again as "Face Pull"
+    existing = {name.lower() for (name,) in db.query(Exercise.name).all()}
+    new_rows = []
+    for name, group in DEFAULT_EXERCISES:
+        if name.lower() not in existing:
+            existing.add(name.lower())
+            new_rows.append(Exercise(name=name, muscle_group=group))
     db.add_all(new_rows)
     db.commit()
     return len(new_rows)
