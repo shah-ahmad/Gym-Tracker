@@ -25,7 +25,7 @@ export const completeWorkout = (id, duration) =>
   api.post(`/api/workouts/${encodeURIComponent(id)}/complete`, duration === undefined || duration === null ? {} : { duration });
 
 /** Completed workouts (summaries with exercise_count and total_volume), most recent first. */
-export const workoutHistory = (limit = 20) => api.get(`/api/workouts/history?limit=${limit}`);
+export const workoutHistory = (limit = 20, offset = 0) => api.get(`/api/workouts/history?limit=${limit}&offset=${offset}`);
 
 // Exercises inside a workout
 export const addWorkoutExercise = (workoutId, item) => api.post(`/api/workouts/${encodeURIComponent(workoutId)}/exercises`, item);

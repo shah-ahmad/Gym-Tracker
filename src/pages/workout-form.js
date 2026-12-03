@@ -9,7 +9,7 @@ import {
   addWorkoutExercise, updateWorkoutExercise, removeWorkoutExercise,
 } from '../services/workouts.js';
 import { esc, todayIso, formatNumber, formatDate, formatWeight, statusBadge } from '../components/format.js';
-import { completedWorkouts, lastPerformance, bestWeight } from '../services/training.js';
+import { completedWorkouts, lastPerformance, bestWeight, describeSets } from '../services/training.js';
 import { setFlash } from '../components/dialog.js';
 
 const LIMITS = { name: 100, duration: 1440, sets: 100, reps: 1000, weight: 1000 };
@@ -110,11 +110,68 @@ function renderForm(box, { exercises, workout, history, preselect }) {
       <label class="cell"><span class="cell-label">Weight (kg)</span><input name="weight" type="number" inputmode="decimal" min="0" max="${LIMITS.weight}" step="0.5" value="${item.weight ?? 0}" aria-label="Weight in kilograms"></label>
       <button type="button" class="icon-remove" data-remove-row aria-label="Remove exercise ${n}" title="Remove">✕</button>
       <small class="field-error row-error" data-row-error hidden></small>
-      <small class="wf-last" data-last></small>`;
+      <div class="wf-sets" data-sets hidden></div>
+      <div class="wf-row-tools">
+        <small class="wf-last" data-last></small>
+        <button type="button" class="link-button" data-copy-last hidden>Repeat last time</button>
+        <button type="button" class="link-button" data-toggle-sets aria-expanded="false">Different reps or weight per set</button>
+      </div>`;
     rowsBox.append(row);
+    if (item.set_details?.length) setPerSet(row, true, item.set_details);
     showLast(row);
     refresh();
     return row;
+  }
+
+  // ---- individual sets (e.g. 100 kg × 8, 100 kg × 7, 80 kg × 10) ----
+  function setLine(reps, weight) {
+    const line = document.createElement('div');
+    line.className = 'wf-set';
+    line.dataset.set = '';
+    line.innerHTML = `
+      <span class="wf-set-label"></span>
+      <label class="cell"><span class="cell-label">Reps</span><input name="set_reps" type="number" inputmode="numeric" min="1" max="${LIMITS.reps}" step="1" value="${esc(reps)}"></label>
+      <label class="cell"><span class="cell-label">Weight (kg)</span><input name="set_weight" type="number" inputmode="decimal" min="0" max="${LIMITS.weight}" step="0.5" value="${esc(weight)}"></label>
+      <button type="button" class="icon-remove" data-remove-set title="Remove set">✕</button>`;
+    return line;
+  }
+
+  function numberSets(row) {
+    const lines = [...row.querySelectorAll('[data-set]')];
+    lines.forEach((line, i) => {
+      line.querySelector('.wf-set-label').textContent = `Set ${i + 1}`;
+      line.querySelector('[name=set_reps]').setAttribute('aria-label', `Set ${i + 1} reps`);
+      line.querySelector('[name=set_weight]').setAttribute('aria-label', `Set ${i + 1} weight in kilograms`);
+      line.querySelector('[data-remove-set]').setAttribute('aria-label', `Remove set ${i + 1}`);
+      line.querySelector('[data-remove-set]').disabled = lines.length === 1;
+    });
+    row.querySelector('[data-add-set]').disabled = lines.length >= LIMITS.sets;
+  }
+
+  /** Switch a row between "same for every set" and individual sets. */
+  function setPerSet(row, on, details = null) {
+    const box = row.querySelector('[data-sets]');
+    const toggle = row.querySelector('[data-toggle-sets]');
+    const field = (name) => row.querySelector(`[name="${name}"]`);
+    if (on) {
+      const simple = readRow(row);
+      const list = details ?? Array.from({ length: Number.isInteger(simple.sets) && simple.sets > 0 ? Math.min(simple.sets, LIMITS.sets) : 3 }, () => ({ reps: Number.isFinite(simple.reps) ? simple.reps : 10, weight: simple.weight || 0 }));
+      box.innerHTML = '<div class="wf-set-list" data-set-list></div><button type="button" class="small-button" data-add-set>+ Add set</button>';
+      list.forEach((d) => box.querySelector('[data-set-list]').append(setLine(d.reps, d.weight)));
+      numberSets(row);
+    } else {
+      const sets = readSets(row);
+      const top = sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a), sets[0] || { reps: 10, weight: 0 });
+      field('sets').value = sets.length || 3;
+      field('reps').value = Number.isFinite(top.reps) ? top.reps : 10;
+      field('weight').value = Number.isFinite(top.weight) ? top.weight : 0;
+      box.innerHTML = '';
+    }
+    row.classList.toggle('per-set', on);
+    box.hidden = !on;
+    toggle.setAttribute('aria-expanded', String(on));
+    toggle.textContent = on ? 'Same reps and weight for every set' : 'Different reps or weight per set';
+    ['sets', 'reps', 'weight'].forEach((name) => { field(name).disabled = on; });
   }
 
   function refresh() {
@@ -123,7 +180,8 @@ function renderForm(box, { exercises, workout, history, preselect }) {
     rowsBox.querySelector('.wf-row-head').hidden = rows.length === 0;
     const volume = rows.reduce((sum, r) => {
       const v = readRow(r);
-      return sum + (Number.isFinite(v.sets * v.reps * v.weight) ? v.sets * v.reps * v.weight : 0);
+      const kg = v.set_details ? v.set_details.reduce((n, d) => n + d.reps * d.weight, 0) : v.sets * v.reps * v.weight;
+      return sum + (Number.isFinite(kg) ? kg : 0);
     }, 0);
     form.querySelector('[data-volume]').textContent = rows.length ? `Total volume: ${formatNumber(volume, 0)} kg` : '';
   }
@@ -132,12 +190,31 @@ function renderForm(box, { exercises, workout, history, preselect }) {
   /** "Last time: 4 × 8 @ 96 kg (Dec 1) · Best 100 kg" under a row, from completed workouts. */
   function showLast(row) {
     const el = row.querySelector('[data-last]');
+    const copy = row.querySelector('[data-copy-last]');
+    copy.hidden = true;
     if (!past) { el.textContent = ''; return; }
     const exerciseId = Number(row.querySelector('select').value);
     const last = lastPerformance(past, exerciseId, workout?.id ?? null);
     if (!last) { el.textContent = 'First time doing this exercise.'; return; }
     const best = bestWeight(past, exerciseId, workout?.id ?? null);
-    el.textContent = `Last time: ${last.sets} × ${last.reps}${last.weight ? ` @ ${formatWeight(last.weight)}` : ' (bodyweight)'} · ${formatDate(last.date, { year: false })}${best ? ` · Best ${formatWeight(best)}` : ''}`;
+    el.textContent = `Last time: ${describeSets(last)} · ${formatDate(last.date, { year: false })}${best ? ` · Best ${formatWeight(best)}` : ''}`;
+    copy.hidden = false;
+  }
+
+  /** Fill a row with what was done last time for its exercise. */
+  function copyLast(row) {
+    const last = lastPerformance(past || [], Number(row.querySelector('select').value), workout?.id ?? null);
+    if (!last) return;
+    if (last.set_details?.length) {
+      setPerSet(row, true, last.set_details);
+    } else {
+      if (row.classList.contains('per-set')) setPerSet(row, false);
+      row.querySelector('[name=sets]').value = last.sets;
+      row.querySelector('[name=reps]').value = last.reps;
+      row.querySelector('[name=weight]').value = last.weight;
+    }
+    clearRowError(row);
+    refresh();
   }
   history.then((list) => { past = list; rowsBox.querySelectorAll('[data-row]').forEach(showLast); });
 
@@ -152,13 +229,39 @@ function renderForm(box, { exercises, workout, history, preselect }) {
       event.target.closest('[data-row]').remove();
       refresh();
       form.querySelector('[data-add-row]').focus();
+    } else if (event.target.closest('[data-toggle-sets]')) {
+      const row = event.target.closest('[data-row]');
+      clearRowError(row);
+      setPerSet(row, !row.classList.contains('per-set'));
+      refresh();
+      (row.querySelector('[data-set] input') || row.querySelector('[name=sets]')).focus();
+    } else if (event.target.closest('[data-add-set]')) {
+      const row = event.target.closest('[data-row]');
+      const lines = row.querySelectorAll('[data-set]');
+      const prev = lines[lines.length - 1];
+      const line = setLine(prev?.querySelector('[name=set_reps]').value ?? 10, prev?.querySelector('[name=set_weight]').value ?? 0);
+      row.querySelector('[data-set-list]').append(line);
+      numberSets(row);
+      refresh();
+      line.querySelector('input').focus();
+    } else if (event.target.closest('[data-remove-set]')) {
+      const row = event.target.closest('[data-row]');
+      event.target.closest('[data-set]').remove();
+      numberSets(row);
+      refresh();
+      row.querySelector('[data-add-set]').focus();
+    } else if (event.target.closest('[data-copy-last]')) {
+      copyLast(event.target.closest('[data-row]'));
     }
   });
   form.addEventListener('input', (event) => {
     const row = event.target.closest('[data-row]');
-    if (row) clearRowError(row);
-    if (row && event.target.matches('select')) showLast(row);
-    else if (event.target.name) setFieldError(form, event.target.name, '');
+    if (row) {
+      clearRowError(row);
+      if (event.target.matches('select')) showLast(row);
+    } else if (event.target.name) {
+      setFieldError(form, event.target.name, '');
+    }
     refresh();
   });
 
@@ -190,7 +293,7 @@ function renderForm(box, { exercises, workout, history, preselect }) {
         // Some edits may have been saved before the failure: reload what the server has now.
         try {
           const fresh = await getWorkout(workout.id);
-          renderForm(box, { exercises, workout: fresh });
+          renderForm(box, { exercises, workout: fresh, history, preselect: null });
           setMessage(box.querySelector('form'), `${describeSaveError(error)} The form now shows what was saved.`);
         } catch { /* keep the form as it is */ }
       }
@@ -200,16 +303,32 @@ function renderForm(box, { exercises, workout, history, preselect }) {
 
 // ---------- reading, validating, saving ----------
 
+function readSets(row) {
+  return [...row.querySelectorAll('[data-set]')].map((line) => {
+    const reps = line.querySelector('[name=set_reps]').value.trim();
+    const weight = line.querySelector('[name=set_weight]').value.trim();
+    return { line, reps: reps === '' ? NaN : Number(reps), weight: weight === '' ? 0 : Number(weight) };
+  });
+}
+
 function readRow(row) {
   const val = (name) => row.querySelector(`[name="${name}"]`).value.trim();
-  return {
+  const base = {
     itemId: row.dataset.itemId ? Number(row.dataset.itemId) : null,
     exercise_id: Number(val('exercise_id')),
+  };
+  if (row.classList.contains('per-set')) {
+    const sets = readSets(row);
+    return { ...base, set_details: sets.map(({ reps, weight }) => ({ reps, weight })), setLines: sets.map((s) => s.line) };
+  }
+  return {
+    ...base,
     sets: val('sets') === '' ? NaN : Number(val('sets')),
     reps: val('reps') === '' ? NaN : Number(val('reps')),
     weight: val('weight') === '' ? 0 : Number(val('weight')),
   };
 }
+
 
 function readForm(form) {
   return {
@@ -232,6 +351,17 @@ function validate(form, values) {
   }
   for (const r of values.rows) {
     clearRowError(r.row);
+    if (r.set_details) {
+      const bad = r.set_details.map((d, i) => (Number.isInteger(d.reps) && d.reps >= 1 && d.reps <= LIMITS.reps && Number.isFinite(d.weight) && d.weight >= 0 && d.weight <= LIMITS.weight ? null : i)).filter((i) => i !== null);
+      if (bad.length || !r.set_details.length) {
+        ok = false;
+        bad.forEach((i) => r.setLines[i].querySelectorAll('input').forEach((input) => input.setAttribute('aria-invalid', 'true')));
+        const box = r.row.querySelector('[data-row-error]');
+        box.textContent = r.set_details.length ? `Check set ${bad.map((i) => i + 1).join(', ')}: reps 1–${LIMITS.reps} (whole number), weight 0–${LIMITS.weight} kg` : 'Add at least one set.';
+        box.hidden = false;
+      }
+      continue;
+    }
     const problems = [];
     if (!Number.isInteger(r.sets) || r.sets < 1 || r.sets > LIMITS.sets) problems.push(['sets', `Sets: 1–${LIMITS.sets}`]);
     if (!Number.isInteger(r.reps) || r.reps < 1 || r.reps > LIMITS.reps) problems.push(['reps', `Reps: 1–${LIMITS.reps}`]);
@@ -249,7 +379,11 @@ function validate(form, values) {
   return ok;
 }
 
-const itemPayload = (r) => ({ exercise_id: r.exercise_id, sets: r.sets, reps: r.reps, weight: r.weight });
+const itemPayload = (r) => (r.set_details
+  ? { exercise_id: r.exercise_id, set_details: r.set_details }
+  : { exercise_id: r.exercise_id, sets: r.sets, reps: r.reps, weight: r.weight });
+
+const sameSets = (a = [], b = []) => a.length === b.length && a.every((d, i) => d.reps === b[i].reps && Number(d.weight) === b[i].weight);
 
 function toCreatePayload(values) {
   return {
@@ -277,8 +411,14 @@ async function saveChanges(workout, values) {
     const before = r.itemId !== null ? original.get(r.itemId) : null;
     if (!before || before.exercise_id !== r.exercise_id) { toAdd.push(r); continue; } // exercise swapped -> replace
     kept.add(before.id);
+    if (r.set_details) {
+      if (!sameSets(before.set_details, r.set_details)) toUpdate.push([before.id, { set_details: r.set_details }]);
+      continue;
+    }
     const diff = {};
     for (const k of ['sets', 'reps', 'weight']) if (Number(before[k]) !== r[k]) diff[k] = r[k];
+    // Going back from individual sets: send all three so the server drops the old sets.
+    if (before.set_details?.length) Object.assign(diff, { sets: r.sets, reps: r.reps, weight: r.weight });
     if (Object.keys(diff).length) toUpdate.push([before.id, diff]);
   }
   for (const item of workout.exercises) if (!kept.has(item.id)) await removeWorkoutExercise(workout.id, item.id);
@@ -306,7 +446,7 @@ function groupExercises(list) {
 const capitalize = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
 /** Serialized form contents, to detect unsaved changes. */
-const snapshot = (form) => JSON.stringify([...new FormData(form)].concat([...form.querySelectorAll('[data-row]')].map((r) => r.dataset.itemId || 'new')));
+const snapshot = (form) => JSON.stringify([...new FormData(form)].concat([...form.querySelectorAll('[data-row]')].map((r) => `${r.dataset.itemId || 'new'}:${r.classList.contains('per-set')}`)));
 
 function setFieldError(form, name, message) {
   const input = form.elements[name];
@@ -333,6 +473,8 @@ function setBusy(form, busy, label) {
   const button = form.querySelector('[type="submit"]');
   form.setAttribute('aria-busy', String(busy));
   for (const el of form.elements) el.disabled = busy;
+  // Rows with individual sets keep their single sets / reps / weight fields off.
+  if (!busy) form.querySelectorAll('.per-set [name=sets], .per-set [name=reps], .per-set [name=weight]').forEach((el) => { el.disabled = true; });
   if (!button.dataset.label) button.dataset.label = button.textContent;
   button.textContent = busy ? label : button.dataset.label;
 }

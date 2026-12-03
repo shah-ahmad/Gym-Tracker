@@ -5,14 +5,15 @@ import { describeError } from '../services/errors.js';
 import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { workoutHistory } from '../services/workouts.js';
 import { esc, formatDate, formatMinutes, formatNumber } from '../components/format.js';
-import { showFlash } from '../components/dialog.js';
+import { showFlash, toast } from '../components/dialog.js';
 
-const STEP = 20;
-const MAX = 100; // backend limit for /api/workouts/history
+const toastError = (error) => toast(describeError(error));
+
+const STEP = 20; // workouts per page (Load more asks for the next page with offset)
 
 export function mountHistory(root) {
-  let limit = STEP;
   let items = [];
+  let hasMore = false;
   root.innerHTML = `
     <div class="feature-heading">
       <h1>Workout history</h1>
@@ -21,14 +22,20 @@ export function mountHistory(root) {
     <div data-history aria-live="polite">${loadingHtml('Loading history…')}</div>`;
   const box = root.querySelector('[data-history]');
 
-  async function load() {
+  async function load({ next = false } = {}) {
     box.setAttribute('aria-busy', 'true');
     const more = box.querySelector('[data-more]');
     if (more) { more.disabled = true; more.textContent = 'Loading…'; }
     try {
-      items = await workoutHistory(limit);
+      const page = await workoutHistory(STEP, next ? items.length : 0);
+      const known = new Set(items.map((w) => w.id));
+      // An older backend ignores offset and sends the first page again: stop there.
+      const fresh = next ? page.filter((w) => !known.has(w.id)) : page;
+      items = next ? [...items, ...fresh] : fresh;
+      hasMore = page.length === STEP && fresh.length > 0;
       draw();
     } catch (error) {
+      if (next && more) { more.disabled = false; more.textContent = 'Load more'; toastError(error); return; }
       box.innerHTML = errorHtml(describeError(error));
     } finally {
       box.setAttribute('aria-busy', 'false');
@@ -43,8 +50,7 @@ export function mountHistory(root) {
     const minutes = items.reduce((n, w) => n + (w.duration || 0), 0);
     const timed = items.filter((w) => w.duration).length;
     const volume = items.reduce((n, w) => n + w.total_volume, 0);
-    const scope = items.length === limit ? `Your latest ${items.length}` : 'All time';
-    const canLoadMore = items.length === limit && limit < MAX;
+    const scope = hasMore ? `Your latest ${items.length}` : 'All time';
 
     box.innerHTML = `
       <div class="metric-grid">
@@ -65,14 +71,13 @@ export function mountHistory(root) {
             <td class="row-actions-cell"><div class="row-actions"><a class="small-button" href="workout-detail.html?id=${encodeURIComponent(w.id)}&from=history" aria-label="View ${esc(w.name)}">View</a></div></td>
           </tr>`).join('')}</tbody>
         </table></div>
-        ${canLoadMore ? '<button type="button" class="small-button load-more" data-more>Load more</button>' : ''}
-        ${items.length === MAX ? `<p class="field-hint">Showing your latest ${MAX} completed workouts.</p>` : ''}
+        ${hasMore ? '<button type="button" class="small-button load-more" data-more>Load more</button>' : ''}
       </section>`;
   }
 
   box.addEventListener('click', (event) => {
     if (event.target.closest('[data-retry]')) load();
-    if (event.target.closest('[data-more]')) { limit = Math.min(limit + STEP, MAX); load(); }
+    if (event.target.closest('[data-more]')) load({ next: true });
   });
 
   showFlash();

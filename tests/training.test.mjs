@@ -41,7 +41,7 @@ test('records find the heaviest set, est. 1RM, first and latest', () => {
 });
 
 test('last performance skips the workout being edited', () => {
-  assert.deepEqual(lastPerformance(workouts, 1), { sets: 4, reps: 8, weight: 100, date: '2026-12-01' });
+  assert.deepEqual(lastPerformance(workouts, 1), { sets: 4, reps: 8, weight: 100, set_details: [], date: '2026-12-01' });
   assert.equal(lastPerformance(workouts, 1, 10).date, '2026-11-24');
   assert.equal(lastPerformance(workouts, 99), null);
   assert.equal(bestWeight(workouts, 1), 102.5);
@@ -50,4 +50,14 @@ test('last performance skips the workout being edited', () => {
 
 test('sets per muscle group from a date', () => {
   assert.deepEqual(setsPerMuscleGroup(workouts, '2026-11-30'), [['chest', 4], ['back', 3]]);
+});
+
+test('individual sets count in volume, records and last time', () => {
+  const detailed = [{ id: 20, date: '2026-12-02', exercises: [{ ...ex(bench, 3, 8, 110), set_details: [{ reps: 3, weight: 110 }, { reps: 8, weight: 100 }, { reps: 10, weight: 80 }] }] }, ...workouts];
+  assert.equal(workoutVolume(detailed[0]), 330 + 800 + 800);
+  const [b] = exerciseRecords(detailed);
+  assert.deepEqual([b.best.weight, b.best.reps], [110, 3]);
+  assert.ok(Math.abs(b.bestOneRepMax - 126.67) < 0.01); // 100 x 8 beats 110 x 3 (121) as an estimate
+  assert.equal(lastPerformance(detailed, 1).set_details.length, 3);
+  assert.equal(workoutVolume({ exercises: [{ ...ex(bench, 3, 8, 100), volume: 999 }] }), 999);
 });

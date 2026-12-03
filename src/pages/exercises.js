@@ -7,7 +7,7 @@ import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { openDialog, toast } from '../components/dialog.js';
 import { muscleInfo, muscleDiagram } from '../components/muscles.js';
 import { listExercises, createExercise } from '../services/workouts.js';
-import { completedWorkouts, exerciseRecords } from '../services/training.js';
+import { completedWorkouts, exerciseRecords, describeSets } from '../services/training.js';
 import { esc, formatDate, formatNumber, formatWeight } from '../components/format.js';
 
 const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio'];
@@ -79,7 +79,7 @@ export function mountExercises(root) {
       <p class="exercise-intro">${esc(info.description)}</p>
       ${r ? `<div class="metric-grid exercise-pr">
         <div class="metric"><span>Best set</span><strong>${r.best.weight ? `${esc(formatWeight(r.best.weight))} × ${r.best.reps}` : `${r.best.reps} reps`}</strong><small>${esc(formatDate(r.best.date))}</small></div>
-        <div class="metric"><span>Last time</span><strong>${r.latest.sets} × ${r.latest.reps}${r.latest.weight ? ` @ ${esc(formatWeight(r.latest.weight))}` : ''}</strong><small>${esc(formatDate(r.latest.date))}</small></div>
+        <div class="metric"><span>Last time</span><strong class="sets-text">${esc(describeSets(r.latest))}</strong><small>${esc(formatDate(r.latest.date))}</small></div>
         <div class="metric"><span>Est. 1RM</span><strong>${r.bestOneRepMax ? `${formatNumber(r.bestOneRepMax)} kg` : '—'}</strong><small>${r.sessions} completed workout${r.sessions === 1 ? '' : 's'}</small></div>
       </div>` : '<p class="field-hint">You have not done this exercise in a completed workout yet.</p>'}
       ${muscleDiagram(info)}

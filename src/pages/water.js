@@ -5,11 +5,12 @@ import { ApiError } from '../services/api.js';
 import { describeError } from '../services/errors.js';
 import { loadingHtml, errorHtml } from '../components/async-state.js';
 import {
-  addWater, deleteWater, waterToday, waterHistory, parseMl, getWaterGoal, setWaterGoal,
+  addWater, deleteWater, waterToday, waterHistory, parseMl, getWaterGoal,
   AMOUNT_LIMITS, GOAL_LIMITS, QUICK_ADD_ML,
 } from '../services/water.js';
 import { esc, formatDate, formatNumber, todayIso } from '../components/format.js';
 import { confirmDialog } from '../components/dialog.js';
+import { fetchGoals, saveGoals } from '../services/goals.js';
 
 const RANGES = [7, 14, 30];
 const ml = (n) => `${formatNumber(n, 0)} ml`;
@@ -52,7 +53,9 @@ export function mountWater(root) {
   async function load() {
     box.setAttribute('aria-busy', 'true');
     try {
-      [today, history] = await Promise.all([waterToday(), waterHistory(days)]);
+      let goals;
+      [today, history, goals] = await Promise.all([waterToday(), waterHistory(days), fetchGoals().catch(() => null)]);
+      if (goals) goal = goals.daily_water_ml;
       draw();
     } catch (error) {
       box.innerHTML = `<section class="feature-panel">${errorHtml(errorText(error))}</section>`;
@@ -88,7 +91,7 @@ export function mountWater(root) {
             </label>
             <button type="submit" class="small-button">Save goal</button>
           </form>
-          <p class="field-hint" id="goal-hint">Between ${ml(GOAL_LIMITS.min)} and ${ml(GOAL_LIMITS.max)}. Saved in this browser.</p>
+          <p class="field-hint" id="goal-hint">Between ${ml(GOAL_LIMITS.min)} and ${ml(GOAL_LIMITS.max)}. Saved to your account.</p>
         </section>
       </div>
       <section class="feature-panel">
@@ -248,11 +251,19 @@ export function mountWater(root) {
       const value = parseMl(form.elements.goal.value, GOAL_LIMITS);
       fieldError(form, 'goal', value === null ? `Enter a whole number from ${formatNumber(GOAL_LIMITS.min, 0)} to ${formatNumber(GOAL_LIMITS.max, 0)} ml.` : '');
       if (value === null) return;
-      goal = value;
-      setWaterGoal(value);
-      box.querySelector('[data-summary]').innerHTML = summaryHtml();
-      box.querySelector('[data-history]').innerHTML = historyHtml();
-      setStatus(`Daily goal set to ${ml(value)}.`);
+      const button = form.querySelector('button[type=submit]');
+      button.disabled = true;
+      try {
+        const { savedTo } = await saveGoals({ daily_water_ml: value });
+        goal = value;
+        box.querySelector('[data-summary]').innerHTML = summaryHtml();
+        box.querySelector('[data-history]').innerHTML = historyHtml();
+        setStatus(`Daily goal set to ${ml(value)}${savedTo === 'browser' ? ' (saved in this browser: the backend has no goals endpoint yet)' : ''}.`);
+      } catch (error) {
+        setStatus(describeError(error), true);
+      } finally {
+        button.disabled = false;
+      }
     }
   });
 

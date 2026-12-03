@@ -1,30 +1,15 @@
-// Fitness goals (goals.html): weekly workouts, daily water and target weight, with progress
-// from the account's data. The backend has no goals endpoint yet, so the targets are kept in
-// this browser per account; the water goal is the same one the Water page uses.
+// Fitness goals (goals.html): weekly workouts, daily water and target weight (GET / PUT /api/goals),
+// with progress from the account's workouts, water and weight. The daily water goal is the same
+// one the Water page and the dashboard use.
 
 import { loadInto } from '../components/async-state.js';
 import { toast } from '../components/dialog.js';
+import { describeError } from '../services/errors.js';
 import { completedWorkouts, weekStartIso } from '../services/training.js';
-import { waterToday, getWaterGoal, setWaterGoal, parseMl, GOAL_LIMITS, userStorageKey } from '../services/water.js';
+import { waterToday, parseMl, GOAL_LIMITS } from '../services/water.js';
 import { weightHistory } from '../services/weight.js';
+import { cachedGoals, fetchGoals, saveGoals } from '../services/goals.js';
 import { esc, todayIso, formatDate, formatNumber } from '../components/format.js';
-
-const KEY = 'gym-tracker-goals';
-const DEFAULTS = { weeklyWorkouts: 3, targetWeight: null };
-
-export function readGoals() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(userStorageKey(KEY)) || '{}');
-    return { ...DEFAULTS, ...saved, water: getWaterGoal() };
-  } catch {
-    return { ...DEFAULTS, water: getWaterGoal() };
-  }
-}
-
-function saveGoals({ weeklyWorkouts, targetWeight, water }) {
-  localStorage.setItem(userStorageKey(KEY), JSON.stringify({ weeklyWorkouts, targetWeight }));
-  setWaterGoal(water);
-}
 
 const bar = (label, current, target, text) => `<div class="goal-progress"><div><strong>${esc(label)}</strong><span>${text}</span></div><progress value="${Math.min(current, target)}" max="${target}"></progress></div>`;
 
@@ -45,34 +30,36 @@ export function mountGoals(root) {
         </div>
         <p class="field-error" data-goals-error role="alert" hidden></p>
         <button class="primary-action" type="submit">Save goals</button>
-        <p class="field-hint">Goals are saved in this browser for your account. The daily water goal is shared with the Water page.</p>
+        <p class="field-hint">Goals are saved to your account. The daily water goal is the same one the Water page uses.</p>
       </form>
     </section>`;
   const box = root.querySelector('[data-progress]');
   const form = root.querySelector('[data-goals-form]');
 
+  let goals = cachedGoals();
   const fillForm = () => {
-    const g = readGoals();
-    form.elements.weeklyWorkouts.value = g.weeklyWorkouts;
-    form.elements.water.value = g.water;
-    form.elements.targetWeight.value = g.targetWeight ?? '';
+    form.elements.weeklyWorkouts.value = goals.weekly_workouts;
+    form.elements.water.value = goals.daily_water_ml;
+    form.elements.targetWeight.value = goals.target_weight_kg ?? '';
   };
 
   let data = null;
-  const draw = () => { if (data) box.innerHTML = progressHtml(data, readGoals()); };
+  const draw = () => { if (data) box.innerHTML = progressHtml(data, goals); };
 
   fillForm();
   loadInto(box, {
     loading: 'Loading your progress…',
     load: async () => {
-      const [workouts, water, weights] = await Promise.all([completedWorkouts(100), waterToday(), weightHistory(365)]);
+      const [workouts, water, weights, saved] = await Promise.all([completedWorkouts(100), waterToday(), weightHistory(365), fetchGoals()]);
+      goals = saved;
+      fillForm();
       data = { workouts, water, weights };
       return data;
     },
-    render: (d) => progressHtml(d, readGoals()),
+    render: (d) => progressHtml(d, goals),
   });
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const error = form.querySelector('[data-goals-error]');
     const weekly = Number(form.elements.weeklyWorkouts.value);
@@ -86,14 +73,25 @@ export function mountGoals(root) {
     error.textContent = message;
     error.hidden = !message;
     if (message) return;
-    saveGoals({ weeklyWorkouts: weekly, targetWeight: target, water });
-    fillForm();
-    draw();
-    toast('Goals saved.');
+    const button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const result = await saveGoals({ weekly_workouts: weekly, daily_water_ml: water, target_weight_kg: target });
+      goals = result.goals;
+      fillForm();
+      draw();
+      toast(result.savedTo === 'account' ? 'Goals saved to your account.' : 'Goals saved in this browser (the backend has no goals endpoint yet).');
+    } catch (err) {
+      error.textContent = describeError(err);
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
-function progressHtml({ workouts, water, weights }, goals) {
+function progressHtml({ workouts, water, weights }, saved) {
+  const goals = { weeklyWorkouts: saved.weekly_workouts, water: saved.daily_water_ml, targetWeight: saved.target_weight_kg };
   const weekStart = weekStartIso(todayIso());
   const thisWeek = workouts.filter((w) => w.date >= weekStart).length;
   const left = Math.max(0, goals.weeklyWorkouts - thisWeek);

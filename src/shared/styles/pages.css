@@ -186,3 +186,30 @@ html[data-theme=dark] body .range-toggle [aria-pressed=true]{background:#328A83;
 body .tag.cardio,body .filters .filter:nth-child(8){--category-light:#FFF4E5;--category-base:#FBE0BD;--category-border:#EFC48C;--category-text:#7A4A12}
 body .tag.cardio{background:linear-gradient(#FFF4E5,#FBE0BD);color:#7A4A12;border-color:#EFC48C}
 .exercise-detail .field-hint{font-size:13px;color:#476770;margin:8px 0}
+
+/* Workout form: individual sets and the tools line under each exercise */
+.wf-row-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:-4px}
+.wf-row-tools .wf-last{margin:0}
+.link-button{background:none;border:0;padding:2px 0;font:inherit;font-size:12px;font-weight:600;color:#1F6F68;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.link-button:hover{color:#174F4A}
+.link-button:focus-visible{outline:2px solid #328A83;outline-offset:2px;border-radius:3px}
+.link-button[hidden]{display:none}
+.wf-row.per-set>.cell:not(.cell-exercise){display:none}
+.wf-row.per-set>.cell-exercise{grid-column:1/-2}
+.wf-sets{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-left:3px solid #9FD0C8;background:#F3F9F8;border-radius:0 8px 8px 0}
+.wf-sets[hidden]{display:none}
+.wf-set-list{display:flex;flex-direction:column;gap:6px}
+.wf-set{display:grid;grid-template-columns:56px 96px 112px 40px;gap:10px;align-items:center}
+.wf-set-label{font-size:13px;font-weight:600;color:#476770;align-self:end;padding-bottom:10px}
+.wf-set .cell-label{display:block;white-space:nowrap}
+.wf-set:not(:first-child) .cell-label{display:none}
+.wf-set:not(:first-child) .wf-set-label{padding-bottom:0;align-self:center}
+.wf-set .icon-remove{align-self:end}
+.wf-sets [data-add-set]{align-self:flex-start}
+.wf-set .icon-remove:disabled{opacity:.35;cursor:not-allowed}
+.sets-text{font-size:16px!important;line-height:1.35}
+@media(max-width:700px){
+  .wf-row.per-set>.cell-exercise{grid-column:1/-1}
+  .wf-set{grid-template-columns:44px 1fr 1fr 40px;gap:8px}
+  .wf-sets{padding:8px}
+}

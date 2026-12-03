@@ -14,5 +14,6 @@ export const currentSession = () => api.get('/api/gym/current');
 /** Past sessions, newest first. */
 export const gymHistory = (limit = 30) => api.get(`/api/gym/history?limit=${encodeURIComponent(limit)}`);
 
-/** This week (Monday to today, UTC): { week_start, sessions, total_minutes }. */
-export const weeklyGymStats = () => api.get('/api/gym/weekly');
+/** This week (Monday to now, in this browser's time zone): { week_start, sessions, total_minutes }.
+ *  Older backends ignore tz_offset and count the week in UTC. */
+export const weeklyGymStats = () => api.get(`/api/gym/weekly?tz_offset=${new Date().getTimezoneOffset()}`);

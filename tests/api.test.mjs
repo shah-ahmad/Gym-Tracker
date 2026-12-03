@@ -108,7 +108,7 @@ test('workout service builds the expected requests', async () => {
     'POST /api/workouts/7/complete',
     'POST /api/workouts/8/complete',
     'PUT /api/workouts/7/exercises/3',
-    'GET /api/workouts/history?limit=20',
+    'GET /api/workouts/history?limit=20&offset=0',
   ]);
   assert.deepEqual(calls[1].body, { duration: 45 });
   assert.deepEqual(calls[2].body, {});
@@ -118,7 +118,7 @@ test('gym service builds the expected requests', async () => {
   await gym.checkIn();
   await gym.weeklyGymStats();
   await gym.gymHistory(10);
-  assert.deepEqual(calls.map((c) => `${c.method} ${c.url.replace(API_BASE_URL, '')}`), ['POST /api/gym/check-in', 'GET /api/gym/weekly', 'GET /api/gym/history?limit=10']);
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.url.replace(API_BASE_URL, '')}`), ['POST /api/gym/check-in', `GET /api/gym/weekly?tz_offset=${new Date().getTimezoneOffset()}`, 'GET /api/gym/history?limit=10']);
 });
 
 test('input parsers for weight and water', () => {

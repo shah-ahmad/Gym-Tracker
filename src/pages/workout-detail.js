@@ -7,6 +7,7 @@ import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { getWorkout } from '../services/workouts.js';
 import { esc, formatDate, formatMinutes, formatNumber, formatWeight, statusBadge } from '../components/format.js';
 import { setFlash } from '../components/dialog.js';
+import { setsOf, entryVolume } from '../services/training.js';
 import { completeWithDialog, deleteWithConfirm } from '../components/workout-actions.js';
 
 export async function mountWorkoutDetail(root) {
@@ -48,7 +49,9 @@ export async function mountWorkoutDetail(root) {
 
 function detailHtml(w) {
   const rows = [...w.exercises].sort((a, b) => a.id - b.id);
-  const totals = rows.reduce((t, x) => ({ sets: t.sets + x.sets, reps: t.reps + x.sets * x.reps, volume: t.volume + x.sets * x.reps * x.weight }), { sets: 0, reps: 0, volume: 0 });
+  const totals = rows.reduce((t, x) => ({ sets: t.sets + setsOf(x).length, reps: t.reps + setsOf(x).reduce((n, s) => n + s.reps, 0), volume: t.volume + entryVolume(x) }), { sets: 0, reps: 0, volume: 0 });
+  // Individual sets: "8 / 7 / 10" reps and "100 / 100 / 80 kg".
+  const perSet = (x, key) => x.set_details.map((d) => (key === 'weight' ? formatNumber(d.weight) : d.reps)).join(' / ') + (key === 'weight' ? ' kg' : '');
   const completed = w.status === 'completed' && w.completed_at
     ? new Date(w.completed_at.endsWith('Z') || /[+-]\d\d:\d\d$/.test(w.completed_at) ? w.completed_at : `${w.completed_at}Z`).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : null;
@@ -66,9 +69,9 @@ function detailHtml(w) {
           <td class="workout-name">${esc(x.exercise.name)}</td>
           <td data-label="Muscle group">${esc(capitalize(x.exercise.muscle_group))}</td>
           <td data-label="Sets" class="num">${x.sets}</td>
-          <td data-label="Reps" class="num">${x.reps}</td>
-          <td data-label="Weight" class="num">${esc(formatWeight(x.weight))}</td>
-          <td data-label="Volume" class="num">${x.weight ? `${formatNumber(x.sets * x.reps * x.weight, 0)} kg` : '—'}</td>
+          <td data-label="Reps" class="num">${x.set_details?.length ? esc(perSet(x, 'reps')) : x.reps}</td>
+          <td data-label="Weight" class="num">${x.set_details?.length ? esc(perSet(x, 'weight')) : esc(formatWeight(x.weight))}</td>
+          <td data-label="Volume" class="num">${entryVolume(x) ? `${formatNumber(entryVolume(x), 0)} kg` : '—'}</td>
         </tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row">Total</th><td></td><td data-label="Sets" class="num">${totals.sets}</td><td data-label="Reps" class="num">${totals.reps}</td><td></td><td data-label="Volume" class="num">${formatNumber(totals.volume, 0)} kg</td></tr></tfoot>
       </table></div>`

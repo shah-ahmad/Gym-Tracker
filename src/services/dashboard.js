@@ -13,6 +13,7 @@ import { weeklyGymStats } from './gym.js';
 import { PLACEHOLDERS } from './placeholders.js';
 import { waterToday, getWaterGoal } from './water.js';
 import { weightHistory, HISTORY_MAX_DAYS } from './weight.js';
+import { fetchGoals } from './goals.js';
 
 export const ENDPOINTS_READY = {
   workouts: true, // GET /api/workouts, GET /api/workouts/history
@@ -43,8 +44,8 @@ export async function loadWeeklyGym() {
 export async function loadWater() {
   if (!ENDPOINTS_READY.water) return sample(PLACEHOLDERS.water);
   try {
-    const res = await waterToday();
-    return real({ amountMl: res.total_ml, goalMl: getWaterGoal() });
+    const [res, goals] = await Promise.all([waterToday(), fetchGoals().catch(() => null)]);
+    return real({ amountMl: res.total_ml, goalMl: goals?.daily_water_ml ?? getWaterGoal() });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return sample(PLACEHOLDERS.water);
     throw error;

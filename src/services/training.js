@@ -3,6 +3,14 @@
 
 import { listWorkouts } from './workouts.js';
 
+const kgText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`;
+
+/** "4 × 8 @ 100 kg", "3 × 10 (bodyweight)" or, for individual sets, "100 kg × 8, 100 kg × 7, 80 kg × 10". */
+export function describeSets(e) {
+  if (e.set_details?.length) return e.set_details.map((d) => (d.weight ? `${kgText(d.weight)} × ${d.reps}` : `${d.reps} reps`)).join(', ');
+  return `${e.sets} × ${e.reps}${e.weight ? ` @ ${kgText(e.weight)}` : ' (bodyweight)'}`;
+}
+
 /** Completed workouts with their exercises, newest first (backend maximum: 200). */
 export const completedWorkouts = (limit = 200) => listWorkouts({ status: 'completed', limit });
 
@@ -22,8 +30,14 @@ export function addDaysIso(iso, days) {
   return toIso(d);
 }
 
-/** Sets × reps × weight for one workout. Bodyweight entries (weight 0) add nothing. */
-export const workoutVolume = (w) => (w.exercises || []).reduce((n, e) => n + e.sets * e.reps * e.weight, 0);
+/** The sets of one workout exercise as [{ reps, weight }], from set_details or sets × reps × weight. */
+export const setsOf = (e) => (e.set_details?.length ? e.set_details : Array.from({ length: e.sets }, () => ({ reps: e.reps, weight: e.weight })));
+
+/** Total kg for one workout exercise (the backend sends it as `volume`). Bodyweight adds nothing. */
+export const entryVolume = (e) => e.volume ?? setsOf(e).reduce((n, s) => n + s.reps * s.weight, 0);
+
+/** Sets × reps × weight for one workout. */
+export const workoutVolume = (w) => (w.exercises || []).reduce((n, e) => n + entryVolume(e), 0);
 
 /** Estimated one-rep max (Epley). Only meaningful for loaded sets of up to 12 reps. */
 export const estimatedOneRepMax = (weight, reps) => (weight > 0 && reps > 0 && reps <= 12 ? weight * (1 + reps / 30) : null);
@@ -66,31 +80,33 @@ export function exerciseRecords(workouts) {
   const ordered = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   for (const w of ordered) {
     for (const e of w.exercises || []) {
-      const entry = { weight: e.weight, reps: e.reps, sets: e.sets, date: w.date };
+      const entry = { weight: e.weight, reps: e.reps, sets: e.sets, set_details: e.set_details || [], date: w.date };
       let r = map.get(e.exercise_id);
       if (!r) {
-        r = { exerciseId: e.exercise_id, name: e.exercise?.name ?? `Exercise ${e.exercise_id}`, group: e.exercise?.muscle_group ?? '', sessions: 0, best: entry, bestOneRepMax: null, first: entry };
+        r = { exerciseId: e.exercise_id, name: e.exercise?.name ?? `Exercise ${e.exercise_id}`, group: e.exercise?.muscle_group ?? '', sessions: 0, best: { weight: -1, reps: 0 }, bestOneRepMax: null, first: entry };
         map.set(e.exercise_id, r);
       }
       r.sessions += 1;
       r.latest = entry;
-      if (e.weight > r.best.weight || (e.weight === r.best.weight && e.reps > r.best.reps)) r.best = entry;
-      const orm = estimatedOneRepMax(e.weight, e.reps);
-      if (orm && (!r.bestOneRepMax || orm > r.bestOneRepMax)) r.bestOneRepMax = orm;
+      for (const s of setsOf(e)) {
+        if (s.weight > r.best.weight || (s.weight === r.best.weight && s.reps > r.best.reps)) r.best = { weight: s.weight, reps: s.reps, date: w.date };
+        const orm = estimatedOneRepMax(s.weight, s.reps);
+        if (orm && (!r.bestOneRepMax || orm > r.bestOneRepMax)) r.bestOneRepMax = orm;
+      }
     }
   }
   return [...map.values()].sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
 }
 
-/** The most recent completed entry for an exercise, skipping workout `excludeId`: { sets, reps, weight, date } or null. */
+/** The most recent completed entry for an exercise, skipping workout `excludeId`: { sets, reps, weight, set_details, date } or null. */
 export function lastPerformance(workouts, exerciseId, excludeId = null) {
   let found = null;
   for (const w of workouts) {
     if (w.id === excludeId) continue;
     const e = (w.exercises || []).find((x) => x.exercise_id === exerciseId);
-    if (e && (!found || w.date > found.date || (w.date === found.date && w.id > found.id))) found = { sets: e.sets, reps: e.reps, weight: e.weight, date: w.date, id: w.id };
+    if (e && (!found || w.date > found.date || (w.date === found.date && w.id > found.id))) found = { sets: e.sets, reps: e.reps, weight: e.weight, set_details: e.set_details || [], date: w.date, id: w.id };
   }
-  return found && { sets: found.sets, reps: found.reps, weight: found.weight, date: found.date };
+  return found && { sets: found.sets, reps: found.reps, weight: found.weight, set_details: found.set_details, date: found.date };
 }
 
 /** Heaviest weight ever used for an exercise (0 if only bodyweight or never done). */
