@@ -1,3 +1,4 @@
+import {libraryCatalog} from '../services/exercise-library.js';
 // Schematic muscle maps, drawn as SVG so highlights follow exercise selection.
 const catalog={
  'bench press':{primary:'Pectoralis major (chest)',secondary:'Anterior deltoids, triceps',equipment:'Barbell and flat bench',targets:['chest'],assist:['shoulders','triceps'],description:'A horizontal pressing exercise focused on the chest.',notes:'Keep your feet planted and use a controlled range of motion.'},
@@ -14,6 +15,7 @@ const catalog={
  'leg press':{primary:'Quadriceps, gluteus maximus',secondary:'Adductors',equipment:'Leg press machine',targets:['quads','glutes'],assist:['adductors'],description:'A supported pressing movement for the thighs and hips.'},
  'plank':{primary:'Rectus abdominis, transverse abdominis',secondary:'Obliques, glutes, shoulder stabilizers',equipment:'Body weight or mat',targets:['abs'],assist:['obliques','glutes','shoulders'],description:'An isometric trunk-stability exercise.',type:'Isometric'}
 };
+Object.assign(catalog,libraryCatalog);
 const fallback={Chest:['chest'],Back:['lats','upper-back'],Shoulders:['shoulders'],Arms:['biceps','triceps'],Legs:['quads','glutes'],Core:['abs','obliques']};
 export function muscleInfo(exercise){return catalog[exercise.name.toLowerCase().trim()]||{primary:exercise.group,secondary:'Not specified',equipment:'Not specified',targets:fallback[exercise.group]||[],assist:[],description:'Muscle-group overview for this custom exercise.'};}
 function shape(id,d,info,extra=''){const primary=info.targets.includes(id)||(id==='upper-chest'&&info.targets.includes('chest'));const secondary=info.assist.includes(id);return `<path class="muscle-region ${primary?'muscle-primary':secondary?'muscle-secondary':''}" d="${d}" ${extra}/>`;}
