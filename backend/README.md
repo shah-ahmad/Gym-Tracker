@@ -80,9 +80,14 @@ user only ever sees their own data.
 | exercises | id, name (unique), muscle_group |
 | workouts | id, user_id → users, name, date, duration (minutes), status (`planned` / `completed`), created_at, completed_at |
 | workout_exercises | id, workout_id → workouts, exercise_id → exercises, sets, reps, weight (kg) |
+| workout_sets | id, workout_exercise_id → workout_exercises, position, reps, weight (kg). Only filled when the sets of an exercise differ |
+| user_goals | user_id → users (primary key), weekly_workouts, daily_water_ml, target_weight_kg (empty = none), updated_at |
 | gym_sessions | id, user_id → users, check_in, check_out, duration (minutes) |
 
-Deleting a workout also deletes its workout_exercises rows.
+Deleting a workout also deletes its workout_exercises and workout_sets rows.
+
+New tables are created automatically on start (`create_all`), so existing
+databases need no migration: no column was added to an existing table.
 
 ## Endpoints
 
@@ -97,12 +102,12 @@ Deleting a workout also deletes its workout_exercises rows.
 |---|---|---|---|---|
 | GET | /api/workouts | `?status=planned\|completed` `?limit=50` `?offset=0` | 200 list (newest first) | 401, 422 |
 | POST | /api/workouts | name, date?, duration?, exercises? | 201 workout | 404 unknown exercise, 422 |
-| GET | /api/workouts/history | `?limit=20` | 200 completed workouts (summary) | 401 |
+| GET | /api/workouts/history | `?limit=20` (max 100) `?offset=0` | 200 completed workouts (summary) | 401 |
 | GET | /api/workouts/{id} | – | 200 workout | 404 |
 | PUT | /api/workouts/{id} | any of name, date, duration, status | 200 workout | 404, 422 |
 | DELETE | /api/workouts/{id} | – | 204 | 404 |
-| POST | /api/workouts/{id}/exercises | exercise_id, sets, reps, weight? | 201 entry | 404 workout/exercise, 422 |
-| PUT | /api/workouts/{id}/exercises/{entry_id} | any of sets, reps, weight | 200 entry | 404, 422 |
+| POST | /api/workouts/{id}/exercises | exercise_id + (sets, reps, weight?) **or** set_details | 201 entry | 404 workout/exercise, 422 |
+| PUT | /api/workouts/{id}/exercises/{entry_id} | any of sets, reps, weight, or set_details | 200 entry | 404, 422 |
 | DELETE | /api/workouts/{id}/exercises/{entry_id} | – | 204 | 404 |
 | POST | /api/workouts/{id}/complete | `{"duration": 55}` (optional body) | 200 workout | 400 already completed, 404 |
 
@@ -113,7 +118,26 @@ Deleting a workout also deletes its workout_exercises rows.
 | POST | /api/gym/check-out | 200 session with duration | 400 not checked in |
 | GET | /api/gym/current | 200 open session or `null` | 401 |
 | GET | /api/gym/history | 200 list (newest first), `?limit=30` | 401 |
-| GET | /api/gym/weekly | 200 `{week_start, sessions, total_minutes}` | 401 |
+| GET | /api/gym/weekly | 200 `{week_start, sessions, total_minutes}`; `?tz_offset=-60` counts the week in the user's time zone (JavaScript `getTimezoneOffset()`, default 0 = UTC) | 401, 422 |
+
+### Individual sets
+When every set is the same, send `sets`, `reps` and `weight` as before. When they
+differ (warm-up, top set, reps dropping), send `set_details` instead:
+```json
+{"exercise_id": 1, "set_details": [{"reps": 8, "weight": 100}, {"reps": 7, "weight": 100}, {"reps": 10, "weight": 80}]}
+```
+The response then has `sets: 3` and the top set (heaviest, then most reps) in
+`reps` / `weight`, so older clients still show something sensible. Every
+workout exercise also returns `set_details` (empty for simple sets) and
+`volume` (total kg, from the individual sets when there are any); workout
+history uses the same volume. In `PUT`, `set_details: []` goes back to simple
+sets, and sending only `sets` / `reps` / `weight` also drops the individual sets.
+
+### Goals
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | /api/goals | – | 200 `{weekly_workouts, daily_water_ml, target_weight_kg}` (defaults 3, 2500, null until saved) | 401 |
+| PUT | /api/goals | any of weekly_workouts (1–14), daily_water_ml (500–10000), target_weight_kg (20–500, or null to remove) | 200 goals | 401, 422 |
 
 **Ownership:** asking for another user's workout or entry returns **404**
 (not 403), so nobody can find out which ids exist.
