@@ -14,6 +14,9 @@ export const QUICK_ADD_ML = [150, 250, 330, 500, 750];
 export const addWater = (amountMl) => api.post('/api/water', { amount_ml: amountMl });
 
 /** Today's entries and total: { date, total_ml, entries: [...] }. */
+/** Remove one of today's entries (204). 404 if it is gone or the backend is older than this app. */
+export const deleteWater = (id) => api.delete(`/api/water/${encodeURIComponent(id)}`);
+
 export const waterToday = () => api.get('/api/water/today');
 
 /** Total per day for the last `days` days, newest first, only days with entries: [{ date, total_ml }]. */
@@ -31,16 +34,18 @@ export function parseMl(value, { min, max }) {
 
 const GOAL_KEY = 'gym-tracker-water-goal';
 
-/** Storage key for the current user: the token's `sub` claim keeps goals apart on shared browsers. */
-function goalKey() {
+/** Browser-storage key for the current user: the token's `sub` claim keeps users apart on shared browsers. */
+export function userStorageKey(base) {
   try {
     const part = getToken().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const { sub } = JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
-    return sub ? `${GOAL_KEY}:${sub}` : GOAL_KEY;
+    return sub ? `${base}:${sub}` : base;
   } catch {
-    return GOAL_KEY;
+    return base;
   }
 }
+
+const goalKey = () => userStorageKey(GOAL_KEY);
 
 export function getWaterGoal() {
   try {

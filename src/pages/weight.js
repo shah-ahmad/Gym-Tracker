@@ -4,9 +4,10 @@
 import { ApiError } from '../services/api.js';
 import { describeError } from '../services/errors.js';
 import { loadingHtml, errorHtml } from '../components/async-state.js';
-import { logWeight, weightHistory, parseKg, WEIGHT_LIMITS } from '../services/weight.js';
+import { logWeight, deleteWeight, weightHistory, parseKg, WEIGHT_LIMITS } from '../services/weight.js';
 import { renderLineChart } from '../components/line-chart.js';
 import { esc, formatDate, formatNumber, todayIso } from '../components/format.js';
+import { confirmDialog, toast } from '../components/dialog.js';
 
 const RANGES = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: '1 year' }];
 const LIST_PREVIEW = 15;
@@ -137,10 +138,11 @@ export function mountWeight(root) {
         <td data-label="Date">${esc(formatDate(e.date, { weekday: true }))}</td>
         <td data-label="Weight" class="num">${kg(e.weight_kg)}</td>
         <td data-label="Change" class="num">${diff === null ? '—' : `<span class="weight-change" data-trend="${diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : 'same'}">${esc(signedKg(diff))}</span>`}</td>
+        <td class="row-actions-cell"><div class="row-actions"><button type="button" class="small-button danger-link" data-remove-weight="${e.id}" aria-label="Remove ${kg(e.weight_kg)} on ${esc(formatDate(e.date))}">Remove</button></div></td>
       </tr>`;
     }).join('');
     return `<div class="table-scroll"><table class="workout-table detail-table">
-      <thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Change since previous entry</th></tr></thead>
+      <thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Change since previous entry</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     ${entries.length > LIST_PREVIEW ? `<button type="button" class="small-button load-more" data-toggle-list>${showAll ? 'Show fewer' : `Show all ${entries.length} entries`}</button>` : ''}`;
@@ -153,10 +155,10 @@ export function mountWeight(root) {
     if (!form) return;
     const existing = entries.find((e) => e.date === form.elements.date.value);
     hint.textContent = existing
-      ? `You already logged ${kg(existing.weight_kg)} on this day. Saving replaces it.`
+      ? `You already logged ${kg(existing.weight_kg)} on this day. Saving updates it.`
       : 'One entry per day. Logging a day again replaces its weight.';
     hint.classList.toggle('is-warning', Boolean(existing));
-    form.querySelector('button[type=submit]').textContent = existing ? 'Replace weight' : 'Save weight';
+    form.querySelector('button[type=submit]').textContent = existing ? 'Update weight' : 'Save weight';
   }
 
   function fieldError(form, name, message) {
@@ -208,6 +210,23 @@ export function mountWeight(root) {
 
   box.addEventListener('click', async (event) => {
     if (event.target.closest('[data-retry]')) { load(); return; }
+    const remove = event.target.closest('[data-remove-weight]');
+    if (remove) {
+      const entry = entries.find((e) => String(e.id) === remove.dataset.removeWeight);
+      if (!entry || !(await confirmDialog({ title: 'Remove this weight?', message: `${kg(entry.weight_kg)} on ${formatDate(entry.date, { weekday: true })} will be removed.`, confirmLabel: 'Remove', danger: true }))) return;
+      try {
+        await deleteWeight(entry.id);
+        toast(`Removed ${kg(entry.weight_kg)} on ${formatDate(entry.date, { year: false })}.`);
+      } catch (error) {
+        toast(error instanceof ApiError && error.status === 404 ? 'Could not remove it: the entry is already gone, or the backend is older than this app.' : errorText(error));
+      }
+      try {
+        entries = await weightHistory(days);
+        refresh();
+        updateDateHint();
+      } catch { /* keep the list as it was */ }
+      return;
+    }
     if (event.target.closest('[data-toggle-list]')) {
       showAll = !showAll;
       box.querySelector('[data-list]').innerHTML = listHtml();

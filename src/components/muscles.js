@@ -15,9 +15,14 @@ const catalog={
  'leg press':{primary:'Quadriceps, gluteus maximus',secondary:'Adductors',equipment:'Leg press machine',targets:['quads','glutes'],assist:['adductors'],description:'A supported pressing movement for the thighs and hips.'},
  'plank':{primary:'Rectus abdominis, transverse abdominis',secondary:'Obliques, glutes, shoulder stabilizers',equipment:'Body weight or mat',targets:['abs'],assist:['obliques','glutes','shoulders'],description:'An isometric trunk-stability exercise.',type:'Isometric'}
 };
-Object.assign(catalog,libraryCatalog);
-const fallback={Chest:['chest'],Back:['lats','upper-back'],Shoulders:['shoulders'],Arms:['biceps','triceps'],Legs:['quads','glutes'],Core:['abs','obliques']};
-export function muscleInfo(exercise){return catalog[exercise.name.toLowerCase().trim()]||{primary:exercise.group,secondary:'Not specified',equipment:'Not specified',targets:fallback[exercise.group]||[],assist:[],description:'Muscle-group overview for this custom exercise.'};}
+Object.assign(catalog,libraryCatalog,{
+ 'running':{primary:'Quadriceps, hamstrings, calves',secondary:'Glutes, core, heart and lungs',equipment:'Treadmill or outdoors',targets:['quads','hamstrings','calves'],assist:['glutes','abs'],description:'Steady or interval running for cardiovascular fitness.',type:'Cardio'},
+ 'cycling':{primary:'Quadriceps, glutes',secondary:'Hamstrings, calves, heart and lungs',equipment:'Bike or stationary bike',targets:['quads','glutes'],assist:['hamstrings','calves'],description:'Low-impact cardio on a bike or exercise bike.',type:'Cardio'}
+});
+// Backend seed names that differ from the library spelling.
+const aliases={'bicep curl':'biceps curl','tricep pushdown':'triceps pushdown','lunge':'walking lunge','calf raise':'standing calf raise','dips':'triceps dip'};
+const fallback={Cardio:['quads','calves'],Chest:['chest'],Back:['lats','upper-back'],Shoulders:['shoulders'],Arms:['biceps','triceps'],Legs:['quads','glutes'],Core:['abs','obliques']};
+export function muscleInfo(exercise){const key=exercise.name.toLowerCase().trim();return catalog[key]||catalog[aliases[key]]||{primary:exercise.group,secondary:'Not specified',equipment:'Not specified',targets:fallback[exercise.group]||[],assist:[],description:'Muscle-group overview for this custom exercise.'};}
 function shape(id,d,info,extra=''){const primary=info.targets.includes(id)||(id==='upper-chest'&&info.targets.includes('chest'));const secondary=info.assist.includes(id);return `<path class="muscle-region ${primary?'muscle-primary':secondary?'muscle-secondary':''}" d="${d}" ${extra}/>`;}
 export function muscleDiagram(info){
  const one=back=>{

@@ -34,3 +34,6 @@ export const removeWorkoutExercise = (workoutId, itemId) => api.delete(`/api/wor
 
 /** Exercise library (id, name, muscle_group). */
 export const listExercises = () => api.get('/api/exercises');
+
+/** Add an exercise to the shared library: { name, muscle_group }. 400 if the name exists. */
+export const createExercise = (data) => api.post('/api/exercises', data);

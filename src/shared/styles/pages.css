@@ -163,3 +163,26 @@ html[data-theme=dark] body .weight-form .field-hint.is-warning{color:#f0c674}
 @media(max-width:1000px){.weight-layout{grid-template-columns:1fr;gap:0}}
 @media(max-width:500px){.weight-fields{grid-template-columns:1fr}}
 html[data-theme=dark] body .range-toggle [aria-pressed=true]{background:#328A83;border-color:#328A83;color:#fff}
+.wf-last{grid-column:1/-1;margin-top:-4px;font-size:12px;color:#476770}
+.wf-last:empty{display:none}
+
+/* Gym sessions: check-in card */
+.checkin-panel{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.checkin-panel[data-status="in"]{border-color:#7FC4BA;background:linear-gradient(135deg,#E6F4F1,#F3F8F7)}
+.feature-panel .checkin-label{margin:0;color:#476770;font-weight:600}
+.feature-panel .checkin-timer{margin:0;font-size:44px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#183B45}
+.checkin-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.checkin-actions .primary-action{min-width:160px}
+
+/* Statistics and exercises */
+.muscle-sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 24px}
+.muted-group{display:block;font-size:12px;font-weight:400;color:#476770}
+.records-table td{vertical-align:top}
+.exercise-pr{margin:12px 0}
+.exercise-pr .metric strong{font-size:20px}
+.goals-form .field-hint{margin-top:12px}
+
+/* Cardio group (8th filter) */
+body .tag.cardio,body .filters .filter:nth-child(8){--category-light:#FFF4E5;--category-base:#FBE0BD;--category-border:#EFC48C;--category-text:#7A4A12}
+body .tag.cardio{background:linear-gradient(#FFF4E5,#FBE0BD);color:#7A4A12;border-color:#EFC48C}
+.exercise-detail .field-hint{font-size:13px;color:#476770;margin:8px 0}

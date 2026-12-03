@@ -12,6 +12,9 @@ export function logWeight(weightKg, date) {
 }
 
 /** Entries of the last `days` days, newest first: [{ id, weight_kg, date }]. */
+/** Remove a weight entry (204). 404 if it is gone or the backend is older than this app. */
+export const deleteWeight = (id) => api.delete(`/api/weight/${encodeURIComponent(id)}`);
+
 export const weightHistory = (days = 30) => api.get(`/api/weight/history?days=${encodeURIComponent(days)}`);
 
 /** Kilograms from user input (comma or dot, at most 1 decimal), or null if invalid. */

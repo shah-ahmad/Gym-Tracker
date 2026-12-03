@@ -5,10 +5,11 @@ import { ApiError } from '../services/api.js';
 import { describeError } from '../services/errors.js';
 import { loadingHtml, errorHtml } from '../components/async-state.js';
 import {
-  addWater, waterToday, waterHistory, parseMl, getWaterGoal, setWaterGoal,
+  addWater, deleteWater, waterToday, waterHistory, parseMl, getWaterGoal, setWaterGoal,
   AMOUNT_LIMITS, GOAL_LIMITS, QUICK_ADD_ML,
 } from '../services/water.js';
 import { esc, formatDate, formatNumber, todayIso } from '../components/format.js';
+import { confirmDialog } from '../components/dialog.js';
 
 const RANGES = [7, 14, 30];
 const ml = (n) => `${formatNumber(n, 0)} ml`;
@@ -121,11 +122,11 @@ export function mountWater(root) {
 
   function entriesHtml() {
     if (!today.entries.length) return '<p class="empty-state">Nothing logged today yet. Use a quick-add button above.</p>';
-    const rows = [...today.entries].reverse().map((e) => `<tr><td data-label="Time">${esc(entryTime(e.created_at))}</td><td data-label="Amount" class="num">${ml(e.amount_ml)}</td></tr>`).join('');
+    const rows = [...today.entries].reverse().map((e) => `<tr><td data-label="Time">${esc(entryTime(e.created_at))}</td><td data-label="Amount" class="num">${ml(e.amount_ml)}</td><td class="row-actions-cell"><div class="row-actions"><button type="button" class="small-button danger-link" data-remove-water="${e.id}" aria-label="Remove ${ml(e.amount_ml)} logged at ${esc(entryTime(e.created_at))}">Remove</button></div></td></tr>`).join('');
     return `<div class="table-scroll"><table class="workout-table detail-table">
-      <thead><tr><th>Time</th><th class="num">Amount</th></tr></thead>
+      <thead><tr><th>Time</th><th class="num">Amount</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><th>Total (${today.entries.length} entr${today.entries.length === 1 ? 'y' : 'ies'})</th><td class="num" data-label="Total">${ml(today.total_ml)}</td></tr></tfoot>
+      <tfoot><tr><th>Total (${today.entries.length} entr${today.entries.length === 1 ? 'y' : 'ies'})</th><td class="num" data-label="Total">${ml(today.total_ml)}</td><td></td></tr></tfoot>
     </table></div>`;
   }
 
@@ -198,6 +199,27 @@ export function mountWater(root) {
     if (event.target.closest('[data-retry]')) { load(); return; }
     const quick = event.target.closest('[data-add]');
     if (quick) { add(Number(quick.dataset.add)); return; }
+    const remove = event.target.closest('[data-remove-water]');
+    if (remove && !busy) {
+      const entry = today.entries.find((e) => String(e.id) === remove.dataset.removeWater);
+      if (!entry || !(await confirmDialog({ title: 'Remove this drink?', message: `${ml(entry.amount_ml)} logged at ${entryTime(entry.created_at)} will be removed from today.`, confirmLabel: 'Remove', danger: true }))) return;
+      busy = true;
+      try {
+        await deleteWater(entry.id);
+        setStatus(`Removed ${ml(entry.amount_ml)}.`);
+      } catch (error) {
+        setStatus(error instanceof ApiError && error.status === 404 ? 'Could not remove it: the entry is already gone, or the backend is older than this app.' : errorText(error), true);
+      } finally {
+        busy = false;
+      }
+      try {
+        [today, history] = await Promise.all([waterToday(), waterHistory(days)]);
+        box.querySelector('[data-summary]').innerHTML = summaryHtml();
+        box.querySelector('[data-entries]').innerHTML = entriesHtml();
+        box.querySelector('[data-history]').innerHTML = historyHtml();
+      } catch { /* keep the old numbers; the status line explains */ }
+      return;
+    }
     const range = event.target.closest('[data-range]');
     if (range && Number(range.dataset.range) !== days) {
       days = Number(range.dataset.range);

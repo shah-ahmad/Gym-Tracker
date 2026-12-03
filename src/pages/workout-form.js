@@ -8,7 +8,8 @@ import {
   getWorkout, createWorkout, updateWorkout, listExercises,
   addWorkoutExercise, updateWorkoutExercise, removeWorkoutExercise,
 } from '../services/workouts.js';
-import { esc, todayIso, formatNumber, statusBadge } from '../components/format.js';
+import { esc, todayIso, formatNumber, formatDate, formatWeight, statusBadge } from '../components/format.js';
+import { completedWorkouts, lastPerformance, bestWeight } from '../services/training.js';
 import { setFlash } from '../components/dialog.js';
 
 const LIMITS = { name: 100, duration: 1440, sets: 100, reps: 1000, weight: 1000 };
@@ -40,10 +41,13 @@ export async function mountWorkoutForm(root) {
   if (!exercises.length) {
     box.innerHTML = '<section class="feature-panel"><p class="empty-state">The exercise library is empty, so exercises cannot be added yet. You can still save the workout details.</p></section>';
   }
-  renderForm(box, { exercises, workout });
+  // Past results for the "Last time" hints; the form works without them.
+  const history = completedWorkouts().catch(() => []);
+  const preselect = Number(new URLSearchParams(location.search).get('exercise')) || null;
+  renderForm(box, { exercises, workout, history, preselect });
 }
 
-function renderForm(box, { exercises, workout }) {
+function renderForm(box, { exercises, workout, history, preselect }) {
   const groups = groupExercises(exercises);
   const items = workout?.exercises ?? [];
 
@@ -105,8 +109,10 @@ function renderForm(box, { exercises, workout }) {
       <label class="cell"><span class="cell-label">Reps</span><input name="reps" type="number" inputmode="numeric" min="1" max="${LIMITS.reps}" step="1" value="${item.reps ?? 10}" aria-label="Reps"></label>
       <label class="cell"><span class="cell-label">Weight (kg)</span><input name="weight" type="number" inputmode="decimal" min="0" max="${LIMITS.weight}" step="0.5" value="${item.weight ?? 0}" aria-label="Weight in kilograms"></label>
       <button type="button" class="icon-remove" data-remove-row aria-label="Remove exercise ${n}" title="Remove">✕</button>
-      <small class="field-error row-error" data-row-error hidden></small>`;
+      <small class="field-error row-error" data-row-error hidden></small>
+      <small class="wf-last" data-last></small>`;
     rowsBox.append(row);
+    showLast(row);
     refresh();
     return row;
   }
@@ -122,8 +128,21 @@ function renderForm(box, { exercises, workout }) {
     form.querySelector('[data-volume]').textContent = rows.length ? `Total volume: ${formatNumber(volume, 0)} kg` : '';
   }
 
+  let past = null;
+  /** "Last time: 4 × 8 @ 96 kg (Dec 1) · Best 100 kg" under a row, from completed workouts. */
+  function showLast(row) {
+    const el = row.querySelector('[data-last]');
+    if (!past) { el.textContent = ''; return; }
+    const exerciseId = Number(row.querySelector('select').value);
+    const last = lastPerformance(past, exerciseId, workout?.id ?? null);
+    if (!last) { el.textContent = 'First time doing this exercise.'; return; }
+    const best = bestWeight(past, exerciseId, workout?.id ?? null);
+    el.textContent = `Last time: ${last.sets} × ${last.reps}${last.weight ? ` @ ${formatWeight(last.weight)}` : ' (bodyweight)'} · ${formatDate(last.date, { year: false })}${best ? ` · Best ${formatWeight(best)}` : ''}`;
+  }
+  history.then((list) => { past = list; rowsBox.querySelectorAll('[data-row]').forEach(showLast); });
+
   items.forEach((item) => addRow(item));
-  if (!workout && exercises.length) addRow();
+  if (!workout && exercises.length) addRow(exercises.some((e) => e.id === preselect) ? { exercise_id: preselect } : {});
   const initial = snapshot(form);
 
   form.addEventListener('click', (event) => {
@@ -138,6 +157,7 @@ function renderForm(box, { exercises, workout }) {
   form.addEventListener('input', (event) => {
     const row = event.target.closest('[data-row]');
     if (row) clearRowError(row);
+    if (row && event.target.matches('select')) showLast(row);
     else if (event.target.name) setFieldError(form, event.target.name, '');
     refresh();
   });

@@ -207,9 +207,9 @@ npm run build
 
 ## Frontend status (Person 3)
 
-**Connected to the backend:** register, login and logout (with protected pages), dashboard, workout list, create/edit workout, workout detail, workout history, water tracking and weight tracking.
+**Connected to the backend:** register, login and logout (with protected pages), dashboard, workout list, create/edit workout (with "Last time" and best weight per exercise), workout detail, workout history, water tracking and weight tracking (add and remove entries), gym sessions (check-in / check-out), statistics (weekly totals, sets per muscle group, personal records), fitness goals progress, exercise library (list and add), and the account name on My profile.
 
-**Still browser-only (old prototype data):** gym sessions, statistics, fitness goals, exercises, profile and settings. The water and weight pages need the backend from `feature/tracking-backend` until it is merged into `main`.
+**Still browser-only:** the goal targets themselves (weekly workouts, daily water, target weight; saved per account in this browser), units and settings. The water and weight pages need the backend from `feature/tracking-backend` until it is merged into `main`.
 
 API code lives in `src/services/` (one file per area: `workouts.js`, `water.js`, `weight.js`, `gym.js`, `auth.js`). All requests go through `api.js`, error messages come from `errors.js`, and pages show loading / error / "Try again" states with `src/components/async-state.js`. The real backend test is recorded in [docs/real-backend-test.md](docs/real-backend-test.md).
 
@@ -217,17 +217,17 @@ API code lives in `src/services/` (one file per area: `workouts.js`, `water.js`,
 
 | Needed for | Endpoint (suggestion) | Why |
 |---|---|---|
-| Water and weight pages on `main` | merge `feature/tracking-backend` into `main` | `/api/water` and `/api/weight` only exist on that branch |
+| Water and weight pages on `main` | merge `feature/tracking-backend` into `main` | `/api/water`, `/api/weight` (including the new `DELETE` endpoints) and the 142-exercise seed only exist on that branch |
 | Daily water goal | `GET` / `PUT /api/water/goal` (or a user settings endpoint) | The goal is saved in the browser, so it is lost on another device |
-| Fixing a wrong water entry | `DELETE /api/water/{id}` | Entries cannot be removed |
-| Removing a weight entry | `DELETE /api/weight/{id}` | A day can be overwritten but not removed |
 | Full workout history | `offset` (or a cursor) on `GET /api/workouts/history` | Only `limit` (max 100) exists, so the history page stops at 100 |
 | Weekly gym stats in local time | a `tz` / `week_start` parameter on `GET /api/gym/weekly` | The week is counted in UTC, so it can start a day early around midnight |
 | Fitness goals page | `GET` / `PUT /api/goals` (weekly workouts, daily water, target weight) | No goals storage on the server |
 | Profile and settings pages | `GET` / `PUT /api/users/me/settings` (units, week start, theme); `PUT /api/users/me/password` | First and last name are saved with `PUT /api/users/me`; email and password cannot be changed yet |
 | Exercise library page | `PUT` / `DELETE /api/exercises/{id}` and optional fields (equipment, description) | Exercises can be listed and created only |
+| Logging each set separately | e.g. `sets: [{ reps, weight }]` on workout exercises | Each exercise has one sets × reps × weight, so warm-ups and dropping reps cannot be recorded |
+| Statistics beyond 200 workouts | `offset` on `GET /api/workouts` is enough; or a stats endpoint | Statistics read the latest 200 completed workouts |
 
-Frontend work that needs **no** new endpoint: the gym sessions page (check-in/out endpoints exist, see `src/services/gym.js`) and the statistics page (it can be calculated from the workout history).
+Frontend still to do (no new endpoint needed): settings page, and a bottom navigation bar for phones.
 
 ---
 
