@@ -203,16 +203,31 @@ npm test
 npm run build
 ```
 
-Model tests cover session snapshots, volume calculations, empty-session rejection, storage round trips, numeric validation, and calendar-week boundaries. Browser checks cover hydration persistence, plan creation, session completion and statistics, exercise search and creation, weight logging, goals, unit conversion, and saved appearance preferences. Exercise selection has also been checked in the browser to confirm that the muscle details and highlighted regions update together.
+`npm test` runs the model tests and the API-layer tests (`tests/api.test.mjs`: requests, error kinds, session expiry, error messages and service URLs, with `fetch` replaced by a fake). Model tests cover session snapshots, volume calculations, empty-session rejection, storage round trips, numeric validation, and calendar-week boundaries. Browser checks cover hydration persistence, plan creation, session completion and statistics, exercise search and creation, weight logging, goals, unit conversion, and saved appearance preferences. Exercise selection has also been checked in the browser to confirm that the muscle details and highlighted regions update together.
 
-## Next steps
+## Frontend status (Person 3)
 
-- Add a validated JSON import workflow.
-- Support different reps and loads for individual sets.
-- Add a backend, authentication, and cloud synchronization.
-- Complete broader accessibility and device testing.
+**Connected to the backend:** register, login and logout (with protected pages), dashboard, workout list, create/edit workout, workout detail, workout history, water tracking and weight tracking.
 
-React, FastAPI, and PostgreSQL remain possible future technologies; the current implementation uses vanilla JavaScript and local browser storage.
+**Still browser-only (old prototype data):** gym sessions, statistics, fitness goals, exercises, profile and settings. The water and weight pages need the backend from `feature/tracking-backend` until it is merged into `main`.
+
+API code lives in `src/services/` (one file per area: `workouts.js`, `water.js`, `weight.js`, `gym.js`, `auth.js`). All requests go through `api.js`, error messages come from `errors.js`, and pages show loading / error / "Try again" states with `src/components/async-state.js`. The real backend test is recorded in [docs/real-backend-test.md](docs/real-backend-test.md).
+
+## Backend endpoints still needed
+
+| Needed for | Endpoint (suggestion) | Why |
+|---|---|---|
+| Water and weight pages on `main` | merge `feature/tracking-backend` into `main` | `/api/water` and `/api/weight` only exist on that branch |
+| Daily water goal | `GET` / `PUT /api/water/goal` (or a user settings endpoint) | The goal is saved in the browser, so it is lost on another device |
+| Fixing a wrong water entry | `DELETE /api/water/{id}` | Entries cannot be removed |
+| Removing a weight entry | `DELETE /api/weight/{id}` | A day can be overwritten but not removed |
+| Full workout history | `offset` (or a cursor) on `GET /api/workouts/history` | Only `limit` (max 100) exists, so the history page stops at 100 |
+| Weekly gym stats in local time | a `tz` / `week_start` parameter on `GET /api/gym/weekly` | The week is counted in UTC, so it can start a day early around midnight |
+| Fitness goals page | `GET` / `PUT /api/goals` (weekly workouts, daily water, target weight) | No goals storage on the server |
+| Profile and settings pages | `GET` / `PUT /api/users/me/settings` (units, week start, theme); `PUT /api/users/me/password` | Only first and last name can be changed now |
+| Exercise library page | `PUT` / `DELETE /api/exercises/{id}` and optional fields (equipment, description) | Exercises can be listed and created only |
+
+Frontend work that needs **no** new endpoint: the gym sessions page (check-in/out endpoints exist, see `src/services/gym.js`), the statistics page (it can be calculated from the workout history), and showing the account name in the top bar (`GET /api/users/me`).
 
 ---
 
