@@ -2,7 +2,7 @@
 // Each asks the user first and resolves with the result, or null if cancelled/failed
 // (errors are shown as a toast).
 
-import { describeAuthError } from '../services/auth.js';
+import { describeError } from '../services/errors.js';
 import { completeWorkout, deleteWorkout } from '../services/workouts.js';
 import { openDialog, confirmDialog, toast } from './dialog.js';
 
@@ -21,7 +21,7 @@ export async function completeWithDialog(workout) {
     toast(`“${workout.name}” marked as completed.`);
     return updated;
   } catch (error) {
-    toast(describeAuthError(error).message);
+    toast(describeError(error));
     return null;
   }
 }
@@ -39,7 +39,7 @@ export async function deleteWithConfirm(workout) {
     await deleteWorkout(workout.id);
     return true;
   } catch (error) {
-    toast(describeAuthError(error).message);
+    toast(describeError(error));
     return false;
   }
 }

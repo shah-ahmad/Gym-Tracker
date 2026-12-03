@@ -4,11 +4,12 @@
 //   user comes back to this page after logging in. The page itself never renders.
 // - The token is also checked with the backend (GET /api/users/me). If the
 //   backend rejects it (401/403), the user is logged out and sent to Login.
+// - Any later API call that gets 401 does the same (see onUnauthorized in api.js).
 // - Any [data-logout] button logs the user out.
 // - Logging out in another tab logs this tab out too.
 
 import { isAuthenticated, logout, fetchCurrentUser } from './auth.js';
-import { ApiError, TOKEN_KEY } from './api.js';
+import { ApiError, TOKEN_KEY, onUnauthorized } from './api.js';
 
 const currentPage = location.pathname.split('/').pop() || 'index.html';
 
@@ -24,6 +25,15 @@ if (!isAuthenticated()) {
   // Stop the page script that imported this module from running.
   await new Promise(() => {});
 }
+
+// Any API call that comes back 401 (token expired while the page was open) ends the session.
+let leaving = false;
+onUnauthorized(() => {
+  if (leaving) return;
+  leaving = true;
+  logout();
+  goToLogin('expired');
+});
 
 /** The logged-in user's profile ({ id, email, first_name, ... }), or null if it could not be loaded. */
 export const currentUser = fetchCurrentUser().catch((error) => {

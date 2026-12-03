@@ -3,7 +3,7 @@
 // failing request does not blank the whole page.
 
 import { currentUser } from '../services/guard.js';
-import { describeAuthError } from '../services/auth.js';
+import { loadInto, loadingHtml } from '../components/async-state.js';
 import { loadTodaysWorkout, loadWeeklyGym, loadWater, loadWeight, loadRecentWorkouts } from '../services/dashboard.js';
 import { esc, todayIso, formatDate, formatMinutes, formatNumber, statusBadge, sampleBadge } from '../components/format.js';
 
@@ -21,11 +21,11 @@ export function mountDashboard(root) {
       <p>${esc(formatDate(todayIso(), { weekday: true }))}</p>
     </div>
     <div class="metric-grid dashboard-cards">
-      ${CARDS.map((c) => `<article class="metric dash-card" data-card="${c.id}" aria-busy="true"><span class="dash-card-title">${esc(c.title)}</span><div class="dash-card-body">${loadingBody()}</div></article>`).join('')}
+      ${CARDS.map((c) => `<article class="metric dash-card" data-card="${c.id}" ><span class="dash-card-title">${esc(c.title)}</span><div class="dash-card-body">${loadingHtml()}</div></article>`).join('')}
     </div>
-    <section class="feature-panel" data-card="recent" aria-busy="true">
+    <section class="feature-panel" data-card="recent">
       <div class="panel-heading"><h2>Recent workouts</h2><a href="history.html">View all history</a></div>
-      <div class="dash-card-body">${loadingBody()}</div>
+      <div class="dash-card-body">${loadingHtml()}</div>
     </section>`;
 
   currentUser.then((user) => {
@@ -34,34 +34,19 @@ export function mountDashboard(root) {
 
   for (const card of CARDS) fill(root, card.id, card.load, card.render);
   fill(root, 'recent', () => loadRecentWorkouts(5), recentTable);
+}
 
-  root.addEventListener('click', (event) => {
-    const retry = event.target.closest('[data-retry]');
-    if (!retry) return;
-    const id = retry.dataset.retry;
-    const card = CARDS.find((c) => c.id === id);
-    if (card) fill(root, id, card.load, card.render);
-    else if (id === 'recent') fill(root, 'recent', () => loadRecentWorkouts(5), recentTable);
+/** Load one card. loadInto shows loading, the error with "Try again", or the rendered card. */
+function fill(root, id, load, render) {
+  const box = root.querySelector(`[data-card="${id}"]`);
+  return loadInto(box.querySelector('.dash-card-body'), {
+    load,
+    render: ({ data, placeholder }) => {
+      box.classList.toggle('is-sample', placeholder);
+      return render(data) + (placeholder ? `<p class="dash-sample">${sampleBadge()} Placeholder until the backend endpoint is ready.</p>` : '');
+    },
   });
 }
-
-async function fill(root, id, load, render) {
-  const box = root.querySelector(`[data-card="${id}"]`);
-  const body = box.querySelector('.dash-card-body');
-  box.setAttribute('aria-busy', 'true');
-  body.innerHTML = loadingBody();
-  try {
-    const { data, placeholder } = await load();
-    body.innerHTML = render(data) + (placeholder ? `<p class="dash-sample">${sampleBadge()} Placeholder until the backend endpoint is ready.</p>` : '');
-    box.classList.toggle('is-sample', placeholder);
-  } catch (error) {
-    body.innerHTML = `<p class="dash-error" role="alert">${esc(describeAuthError(error).message)}</p><button type="button" class="small-button" data-retry="${id}">Try again</button>`;
-  } finally {
-    box.setAttribute('aria-busy', 'false');
-  }
-}
-
-const loadingBody = () => '<p class="dash-loading">Loading…</p>';
 
 function todayCard(workout) {
   if (!workout) {

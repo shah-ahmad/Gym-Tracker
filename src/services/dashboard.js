@@ -7,7 +7,9 @@
 // When the backend adds an endpoint, set its flag in ENDPOINTS_READY to true and
 // fill in the API call in the matching loader below.
 
-import { api, ApiError } from './api.js';
+import { ApiError } from './api.js';
+import { listWorkouts, workoutHistory } from './workouts.js';
+import { weeklyGymStats } from './gym.js';
 import { PLACEHOLDERS } from './placeholders.js';
 import { waterToday, getWaterGoal } from './water.js';
 import { weightHistory, HISTORY_MAX_DAYS } from './weight.js';
@@ -27,14 +29,14 @@ const sample = (data) => ({ data, placeholder: true });
  * one already completed today, otherwise null.
  */
 export async function loadTodaysWorkout(today) {
-  const workouts = await api.get('/api/workouts?limit=100');
+  const workouts = await listWorkouts({ limit: 100 });
   const todays = workouts.filter((w) => w.date === today);
   return real(todays.find((w) => w.status === 'planned') || todays[0] || null);
 }
 
 /** Gym sessions this week: { week_start, sessions, total_minutes }. */
 export async function loadWeeklyGym() {
-  return real(await api.get('/api/gym/weekly'));
+  return real(await weeklyGymStats());
 }
 
 /** Today's water intake: { amountMl, goalMl }. Falls back to sample data if the backend has no water endpoints. */
@@ -63,5 +65,5 @@ export async function loadWeight() {
 
 /** Most recent completed workouts (WorkoutSummary list). */
 export async function loadRecentWorkouts(limit = 5) {
-  return real(await api.get(`/api/workouts/history?limit=${limit}`));
+  return real(await workoutHistory(limit));
 }

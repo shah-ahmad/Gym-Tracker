@@ -1,7 +1,8 @@
 // Workout list (workouts.html): name, date, duration, status and actions,
 // loaded from GET /api/workouts with All / Planned / Completed filters.
 
-import { describeAuthError } from '../services/auth.js';
+import { describeError } from '../services/errors.js';
+import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { listWorkouts } from '../services/workouts.js';
 import { esc, todayIso, formatDate, formatMinutes, statusBadge } from '../components/format.js';
 import { toast, showFlash } from '../components/dialog.js';
@@ -48,7 +49,7 @@ export function mountWorkouts(root) {
       state.items = append ? state.items.concat(batch) : batch;
       state.hasMore = batch.length === PAGE_SIZE;
     } catch (error) {
-      state.error = describeAuthError(error).message;
+      state.error = describeError(error);
     } finally {
       state.loading = false;
       draw();
@@ -58,12 +59,12 @@ export function mountWorkouts(root) {
   function draw() {
     root.querySelector('[data-list]').setAttribute('aria-busy', String(state.loading));
     if (state.error) {
-      list.innerHTML = `<p class="dash-error" role="alert">${esc(state.error)}</p><button type="button" class="small-button" data-action-list="retry">Try again</button>`;
+      list.innerHTML = errorHtml(state.error);
       return;
     }
     if (!state.items.length) {
       list.innerHTML = state.loading
-        ? '<p class="dash-loading">Loading workouts…</p>'
+        ? loadingHtml('Loading workouts…')
         : `<p class="empty-state">${emptyMessage(state.filter)}</p>`;
       return;
     }
@@ -74,7 +75,7 @@ export function mountWorkouts(root) {
           <tbody>${state.items.map(row).join('')}</tbody>
         </table>
       </div>
-      ${state.loading ? '<p class="dash-loading">Loading more…</p>' : ''}
+      ${state.loading ? loadingHtml('Loading more…') : ''}
       ${state.hasMore && !state.loading ? '<button type="button" class="small-button load-more" data-action-list="more">Load more</button>' : ''}`;
   }
 
@@ -90,7 +91,7 @@ export function mountWorkouts(root) {
       return;
     }
     const listAction = event.target.closest('[data-action-list]')?.dataset.actionList;
-    if (listAction === 'retry') return load();
+    if (event.target.closest('[data-retry]')) return load();
     if (listAction === 'more') return load({ append: true });
 
     const button = event.target.closest('[data-workout-action]');

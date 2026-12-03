@@ -2,7 +2,8 @@
 // sets, reps and weight, totals, and actions (edit, mark complete, delete).
 
 import { ApiError } from '../services/api.js';
-import { describeAuthError } from '../services/auth.js';
+import { describeError, isNotFound } from '../services/errors.js';
+import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { getWorkout } from '../services/workouts.js';
 import { esc, formatDate, formatMinutes, formatNumber, formatWeight, statusBadge } from '../components/format.js';
 import { setFlash } from '../components/dialog.js';
@@ -14,7 +15,7 @@ export async function mountWorkoutDetail(root) {
   const fromHistory = params.get('from') === 'history';
   const back = fromHistory ? { href: 'history.html', label: 'Back to history' } : { href: 'workouts.html', label: 'Back to workouts' };
 
-  root.innerHTML = `<a class="back-link" href="${back.href}">← ${back.label}</a><div data-detail aria-live="polite"><p class="dash-loading">Loading workout…</p></div>`;
+  root.innerHTML = `<a class="back-link" href="${back.href}">← ${back.label}</a><div data-detail aria-live="polite">${loadingHtml('Loading workout…')}</div>`;
   const box = root.querySelector('[data-detail]');
 
   let workout;
@@ -22,10 +23,9 @@ export async function mountWorkoutDetail(root) {
     if (!id) throw new ApiError(404, 'Workout not found');
     workout = await getWorkout(id);
   } catch (error) {
-    const notFound = error instanceof ApiError && (error.status === 404 || error.status === 422);
-    box.innerHTML = `<section class="feature-panel"><p class="dash-error" role="alert">${notFound ? 'This workout does not exist or is not yours.' : esc(describeAuthError(error).message)}</p>
-      ${notFound ? `<a class="primary-action" href="${back.href}">${back.label}</a>` : '<button type="button" class="small-button" data-reload>Try again</button>'}</section>`;
-    box.querySelector('[data-reload]')?.addEventListener('click', () => mountWorkoutDetail(root));
+    const notFound = isNotFound(error);
+    box.innerHTML = `<section class="feature-panel">${notFound ? `${errorHtml('This workout does not exist or is not yours.', { retry: false })}<a class="primary-action" href="${back.href}">${back.label}</a>` : errorHtml(describeError(error))}</section>`;
+    box.querySelector('[data-retry]')?.addEventListener('click', () => mountWorkoutDetail(root));
     return;
   }
 

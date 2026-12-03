@@ -2,7 +2,8 @@
 // line chart and every entry in a history list with the change between entries.
 
 import { ApiError } from '../services/api.js';
-import { describeAuthError } from '../services/auth.js';
+import { describeError } from '../services/errors.js';
+import { loadingHtml, errorHtml } from '../components/async-state.js';
 import { logWeight, weightHistory, parseKg, WEIGHT_LIMITS } from '../services/weight.js';
 import { renderLineChart } from '../components/line-chart.js';
 import { esc, formatDate, formatNumber, todayIso } from '../components/format.js';
@@ -22,12 +23,12 @@ export function mountWeight(root) {
       <h1>Weight tracking</h1>
       <p>Log your body weight and follow the trend over time.</p>
     </div>
-    <div data-weight aria-live="polite"><p class="dash-loading">Loading weight history…</p></div>`;
+    <div data-weight aria-live="polite">${loadingHtml('Loading weight history…')}</div>`;
   const box = root.querySelector('[data-weight]');
 
   function errorText(error) {
     if (error instanceof ApiError && error.status === 404) return 'The backend does not have the weight endpoints yet. Connect it to a backend that includes /api/weight.';
-    return describeAuthError(error).message;
+    return describeError(error);
   }
 
   async function load() {
@@ -36,7 +37,7 @@ export function mountWeight(root) {
       entries = await weightHistory(days);
       draw();
     } catch (error) {
-      box.innerHTML = `<section class="feature-panel"><p class="dash-error" role="alert">${esc(errorText(error))}</p><button type="button" class="small-button" data-retry>Try again</button></section>`;
+      box.innerHTML = `<section class="feature-panel">${errorHtml(errorText(error))}</section>`;
     } finally {
       box.setAttribute('aria-busy', 'false');
     }
@@ -225,7 +226,7 @@ export function mountWeight(root) {
       refresh();
       updateDateHint();
     } catch (error) {
-      chart.innerHTML = `<p class="dash-error" role="alert">${esc(errorText(error))}</p>`;
+      chart.innerHTML = errorHtml(errorText(error));
     } finally {
       chart.setAttribute('aria-busy', 'false');
     }

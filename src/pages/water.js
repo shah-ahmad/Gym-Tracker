@@ -2,7 +2,8 @@
 // buttons, a custom amount, today's entries and the daily totals history.
 
 import { ApiError } from '../services/api.js';
-import { describeAuthError } from '../services/auth.js';
+import { describeError } from '../services/errors.js';
+import { loadingHtml, errorHtml } from '../components/async-state.js';
 import {
   addWater, waterToday, waterHistory, parseMl, getWaterGoal, setWaterGoal,
   AMOUNT_LIMITS, GOAL_LIMITS, QUICK_ADD_ML,
@@ -39,12 +40,12 @@ export function mountWater(root) {
       <h1>Water tracking</h1>
       <p>Log what you drink and keep an eye on your daily goal.</p>
     </div>
-    <div data-water aria-live="polite"><p class="dash-loading">Loading water intake…</p></div>`;
+    <div data-water aria-live="polite">${loadingHtml('Loading water intake…')}</div>`;
   const box = root.querySelector('[data-water]');
 
   function errorText(error) {
     if (error instanceof ApiError && error.status === 404) return 'The backend does not have the water endpoints yet. Connect it to a backend that includes /api/water.';
-    return describeAuthError(error).message;
+    return describeError(error);
   }
 
   async function load() {
@@ -53,7 +54,7 @@ export function mountWater(root) {
       [today, history] = await Promise.all([waterToday(), waterHistory(days)]);
       draw();
     } catch (error) {
-      box.innerHTML = `<section class="feature-panel"><p class="dash-error" role="alert">${esc(errorText(error))}</p><button type="button" class="small-button" data-retry>Try again</button></section>`;
+      box.innerHTML = `<section class="feature-panel">${errorHtml(errorText(error))}</section>`;
     } finally {
       box.setAttribute('aria-busy', 'false');
     }
@@ -207,7 +208,7 @@ export function mountWater(root) {
         history = await waterHistory(days);
         target.innerHTML = historyHtml();
       } catch (error) {
-        target.innerHTML = `<p class="dash-error" role="alert">${esc(errorText(error))}</p>`;
+        target.innerHTML = errorHtml(errorText(error));
       } finally {
         target.setAttribute('aria-busy', 'false');
       }

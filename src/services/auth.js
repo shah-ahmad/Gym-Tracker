@@ -1,7 +1,7 @@
 // Authentication calls to the backend (see backend/README.md, /api/auth).
 
 import { api, ApiError, getToken, setToken } from './api.js';
-import { API_BASE_URL } from './config.js';
+import { describeError } from './errors.js';
 
 // Token storage: the backend returns a JWT from /api/auth/login. We keep it in
 // localStorage (via api.js getToken/setToken) and send it as
@@ -32,13 +32,9 @@ export function describeAuthError(error) {
     if (error.status === 401) {
       return { message: 'Incorrect email or password.', fields };
     }
-    if (error.status >= 500) {
-      return { message: 'The server had a problem. Please try again in a moment.', fields };
-    }
-    return { message: error.message || `Request failed (${error.status}).`, fields };
+    return { message: describeError(error), fields };
   }
-  // fetch() throws TypeError when the backend cannot be reached at all.
-  return { message: `Could not reach the server at ${API_BASE_URL}. Check that the backend is running.`, fields: {} };
+  return { message: describeError(error), fields: {} };
 }
 
 // Pydantic messages look like "value is not a valid email address: An email address must have an @-sign."

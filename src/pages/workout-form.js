@@ -2,7 +2,8 @@
 // Name, date, duration, and a list of exercises with sets, reps and weight.
 
 import { ApiError } from '../services/api.js';
-import { describeAuthError } from '../services/auth.js';
+import { describeError, isNotFound } from '../services/errors.js';
+import { loadingHtml, errorHtml } from '../components/async-state.js';
 import {
   getWorkout, createWorkout, updateWorkout, listExercises,
   addWorkoutExercise, updateWorkoutExercise, removeWorkoutExercise,
@@ -22,7 +23,7 @@ export async function mountWorkoutForm(root) {
       <h1>${editing ? 'Edit workout' : 'New workout'}</h1>
       <p>${editing ? 'Change the details or the exercises, then save.' : 'Plan a workout and add the exercises with sets, reps and weight.'}</p>
     </div>
-    <div data-form-root aria-live="polite"><p class="dash-loading">Loading…</p></div>`;
+    <div data-form-root aria-live="polite">${loadingHtml()}</div>`;
   const box = root.querySelector('[data-form-root]');
 
   let exercises;
@@ -30,10 +31,9 @@ export async function mountWorkoutForm(root) {
   try {
     [exercises, workout] = await Promise.all([listExercises(), editing ? getWorkout(id) : null]);
   } catch (error) {
-    const notFound = error instanceof ApiError && (error.status === 404 || error.status === 422);
-    box.innerHTML = `<section class="feature-panel"><p class="dash-error" role="alert">${notFound ? 'This workout does not exist or is not yours.' : esc(describeAuthError(error).message)}</p>
-      ${notFound ? '<a class="primary-action" href="workouts.html">Back to workouts</a>' : '<button type="button" class="small-button" data-reload>Try again</button>'}</section>`;
-    box.querySelector('[data-reload]')?.addEventListener('click', () => mountWorkoutForm(root));
+    const notFound = isNotFound(error);
+    box.innerHTML = `<section class="feature-panel">${notFound ? `${errorHtml('This workout does not exist or is not yours.', { retry: false })}<a class="primary-action" href="workouts.html">Back to workouts</a>` : errorHtml(describeError(error))}</section>`;
+    box.querySelector('[data-retry]')?.addEventListener('click', () => mountWorkoutForm(root));
     return;
   }
 
@@ -268,11 +268,8 @@ async function saveChanges(workout, values) {
 }
 
 function describeSaveError(error) {
-  if (error instanceof ApiError && Array.isArray(error.data?.detail)) {
-    return `The server rejected some values: ${error.data.detail.map((d) => `${(d.loc || []).slice(1).join(' ')} ${d.msg}`.trim()).join('; ')}.`;
-  }
   if (error instanceof ApiError && error.status === 404) return 'This workout or one of its exercises no longer exists.';
-  return describeAuthError(error).message;
+  return describeError(error);
 }
 
 // ---------- small UI helpers ----------
