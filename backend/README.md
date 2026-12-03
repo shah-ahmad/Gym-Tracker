@@ -180,11 +180,22 @@ POST /api/gym/check-out
 ```
 
 ## Seed exercises
-Bench Press, Incline Dumbbell Press, Push-Up (chest) · Pull-Up, Barbell Row,
-Lat Pulldown, Deadlift (back) · Squat, Leg Press, Lunge, Romanian Deadlift,
-Calf Raise (legs) · Overhead Press, Lateral Raise (shoulders) · Bicep Curl,
-Hammer Curl, Tricep Pushdown, Dips (arms) · Plank, Crunch (core) · Running,
-Cycling (cardio).
+142 exercises in chest, back, shoulders, arms, legs, core and cardio, for example
+Bench Press, Pull-Up, Squat, Deadlift, Hip Thrust, Face Pull, Hanging Leg Raise,
+Running. The full list is in `app/seed.py`. Seeding runs on every start and only
+adds names that are missing (case-insensitive), so existing databases get the
+new exercises without duplicates.
+
+### Water and weight
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| POST | /api/water | amount_ml, date? | 201 entry | 422 |
+| GET | /api/water/today | – | 200 { date, total_ml, entries } | 401 |
+| GET | /api/water/history | `?days=7` (1–90) | 200 list of { date, total_ml } | 401, 422 |
+| DELETE | /api/water/{id} | – | 204 | 404 not yours or not found |
+| POST | /api/weight | weight_kg, date? (one per day, again = update) | 201 new / 200 updated | 422 |
+| GET | /api/weight/history | `?days=30` (1–365) | 200 list (newest first) | 401, 422 |
+| DELETE | /api/weight/{id} | – | 204 | 404 not yours or not found |
 
 ## Running the tests
 The tests use a temporary SQLite file, so PostgreSQL is not needed:
