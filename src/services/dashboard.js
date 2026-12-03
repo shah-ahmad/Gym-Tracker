@@ -10,12 +10,13 @@
 import { api, ApiError } from './api.js';
 import { PLACEHOLDERS } from './placeholders.js';
 import { waterToday, getWaterGoal } from './water.js';
+import { weightHistory, HISTORY_MAX_DAYS } from './weight.js';
 
 export const ENDPOINTS_READY = {
   workouts: true, // GET /api/workouts, GET /api/workouts/history
   gym: true, //      GET /api/gym/weekly
   water: true, //    GET /api/water/today (goal is stored in the browser)
-  weight: false, //  no body-weight endpoint in the backend yet
+  weight: true, //   GET /api/weight/history
 };
 
 const real = (data) => ({ data, placeholder: false });
@@ -48,13 +49,16 @@ export async function loadWater() {
   }
 }
 
-/** Latest body weight: { valueKg, date, changeKg }. */
+/** Latest body weight: { valueKg, date, changeKg }, or null. Falls back to sample data if the backend has no weight endpoints. */
 export async function loadWeight() {
   if (!ENDPOINTS_READY.weight) return sample(PLACEHOLDERS.weight);
-  // Replace with the real endpoint once it exists, e.g.:
-  // const [latest, previous] = await api.get('/api/weights?limit=2');
-  // return real(latest ? { valueKg: latest.value, date: latest.date, changeKg: previous ? latest.value - previous.value : null } : null);
-  throw new Error('Weight endpoint is not connected yet.');
+  try {
+    const [latest, previous] = await weightHistory(HISTORY_MAX_DAYS);
+    return real(latest ? { valueKg: latest.weight_kg, date: latest.date, changeKg: previous ? latest.weight_kg - previous.weight_kg : null } : null);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return sample(PLACEHOLDERS.weight);
+    throw error;
+  }
 }
 
 /** Most recent completed workouts (WorkoutSummary list). */
