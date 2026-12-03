@@ -27,7 +27,7 @@
 .workout-table td{vertical-align:middle}
 .workout-name{font-weight:600}
 .today-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#328A83;color:#fff;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;vertical-align:1px}
-.row-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:nowrap}
+.row-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .small-button.danger-link{color:#873D32;border-color:#f0c9c0}
 .small-button.danger-link:hover{background:#fff0ed}
 .small-button:disabled{opacity:.6;cursor:progress}
@@ -35,8 +35,9 @@
 .dialog-actions{display:flex;gap:8px;margin:16px 0 0}
 .load-more{margin-top:8px}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* Workout table becomes stacked cards on narrow screens so actions stay reachable. */
-@media(max-width:700px){
+/* Workout tables become stacked cards on phones and narrow tablets (the sidebar takes
+   ~240px above 700px) so every column and action stays visible. */
+@media(max-width:900px){
 .workout-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .workout-table,.workout-table tbody,.workout-table tr,.workout-table td{display:block;width:100%}
 .workout-table tr{padding:12px 0;border-bottom:1px solid #D5E7E4}

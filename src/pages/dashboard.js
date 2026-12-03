@@ -77,11 +77,11 @@ function weightCard(entry) {
 function recentTable(workouts) {
   if (!workouts.length) return '<p class="empty-state">No completed workouts yet. Finished workouts will show up here.</p>';
   const rows = workouts.map((w) => `<tr>
-      <td>${esc(formatDate(w.date))}</td>
-      <td><a href="workout-detail.html?id=${encodeURIComponent(w.id)}&from=history">${esc(w.name)}</a></td>
-      <td>${esc(formatMinutes(w.duration))}</td>
-      <td>${w.exercise_count}</td>
-      <td>${w.total_volume ? `${formatNumber(w.total_volume, 0)} kg` : '—'}</td>
+      <td class="workout-name"><a href="workout-detail.html?id=${encodeURIComponent(w.id)}&from=history">${esc(w.name)}</a></td>
+      <td data-label="Date">${esc(formatDate(w.date))}</td>
+      <td data-label="Duration">${esc(formatMinutes(w.duration))}</td>
+      <td data-label="Exercises">${w.exercise_count}</td>
+      <td data-label="Volume">${w.total_volume ? `${formatNumber(w.total_volume, 0)} kg` : '—'}</td>
     </tr>`).join('');
-  return `<div class="table-scroll"><table><thead><tr><th>Date</th><th>Workout</th><th>Duration</th><th>Exercises</th><th>Volume</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="table-scroll"><table class="workout-table"><thead><tr><th>Workout</th><th>Date</th><th>Duration</th><th>Exercises</th><th>Volume</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
