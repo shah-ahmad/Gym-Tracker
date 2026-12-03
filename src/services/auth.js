@@ -98,6 +98,11 @@ export function fetchCurrentUser() {
   return api.get('/api/users/me');
 }
 
+/** Change the logged-in user's first and/or last name. Returns the updated profile. */
+export function updateCurrentUser(changes) {
+  return api.put('/api/users/me', changes);
+}
+
 /**
  * Only follow ?next= values that point at one of our own pages, so a crafted
  * link cannot send users to another site after login.

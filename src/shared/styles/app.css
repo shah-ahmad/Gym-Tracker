@@ -9,3 +9,6 @@ html[data-theme=dark]{color-scheme:dark}html[data-theme=dark] body,html[data-the
 html[data-theme=dark] .muscle-visual{background:#203a40;border-color:#36575e}html[data-theme=dark] .muscle-map-pair figcaption,html[data-theme=dark] body .diagram-caption{color:#c6dbd7}
 @media(max-width:700px){.muscle-visual{padding:12px}.muscle-map-pair{gap:8px}.muscle-legend{font-size:10px;gap:8px}}
 .sidebar .logout-button{width:100%;cursor:pointer;font:inherit}
+
+/* My profile: note under the account fields */
+[data-account-form] .field-hint{margin:0 0 12px;font-size:12px;color:#476770}

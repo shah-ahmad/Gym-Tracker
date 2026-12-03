@@ -224,10 +224,10 @@ API code lives in `src/services/` (one file per area: `workouts.js`, `water.js`,
 | Full workout history | `offset` (or a cursor) on `GET /api/workouts/history` | Only `limit` (max 100) exists, so the history page stops at 100 |
 | Weekly gym stats in local time | a `tz` / `week_start` parameter on `GET /api/gym/weekly` | The week is counted in UTC, so it can start a day early around midnight |
 | Fitness goals page | `GET` / `PUT /api/goals` (weekly workouts, daily water, target weight) | No goals storage on the server |
-| Profile and settings pages | `GET` / `PUT /api/users/me/settings` (units, week start, theme); `PUT /api/users/me/password` | Only first and last name can be changed now |
+| Profile and settings pages | `GET` / `PUT /api/users/me/settings` (units, week start, theme); `PUT /api/users/me/password` | First and last name are saved with `PUT /api/users/me`; email and password cannot be changed yet |
 | Exercise library page | `PUT` / `DELETE /api/exercises/{id}` and optional fields (equipment, description) | Exercises can be listed and created only |
 
-Frontend work that needs **no** new endpoint: the gym sessions page (check-in/out endpoints exist, see `src/services/gym.js`), the statistics page (it can be calculated from the workout history), and showing the account name in the top bar (`GET /api/users/me`).
+Frontend work that needs **no** new endpoint: the gym sessions page (check-in/out endpoints exist, see `src/services/gym.js`) and the statistics page (it can be calculated from the workout history).
 
 ---
 
