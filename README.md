@@ -68,7 +68,7 @@ The starter library contains these thirteen exercise mappings:
 | Leg press | Quadriceps and gluteus maximus |
 | Plank | Abdominal region, representing rectus and transverse abdominis |
 
-Built-in descriptions and muscle mappings are defined in `muscles.js`. Matching uses the exercise name. Custom or renamed exercises without a recognized name use a general map for their selected muscle group. Saved descriptions, equipment, secondary-muscle text, and notes take precedence over the corresponding built-in text when provided; editing those fields does not redraw the anatomical mapping.
+Built-in descriptions and muscle mappings are defined in `src/components/muscles.js`. Matching uses the exercise name. Custom or renamed exercises without a recognized name use a general map for their selected muscle group. Saved descriptions, equipment, secondary-muscle text, and notes take precedence over the corresponding built-in text when provided; editing those fields does not redraw the anatomical mapping.
 
 ## Typical workflow
 
@@ -115,6 +115,17 @@ npm install
 npm run dev
 ```
 
+### Backend URL
+
+The frontend reads the backend address from one environment variable, `VITE_API_URL`, in [src/services/config.js](src/services/config.js). Copy `.env.example` to `.env` in the project root and change the value if the backend is not on `http://localhost:8000` (the default). Restart `npm run dev` after changing it. Code that talks to the backend imports `API_BASE_URL` from `src/services/config.js` (or uses `src/services/api.js`) instead of writing the URL itself.
+
+### Accounts and login
+
+- `login.html` and `register.html` talk to the backend (`/api/auth/login`, `/api/auth/register`), so start the backend first (see `backend/README.md`).
+- After login the JWT is stored in `localStorage` under `gym-tracker-token` and sent as `Authorization: Bearer <token>` by `src/services/api.js`.
+- Every app page imports `src/services/guard.js` (first line of `src/app.js`). Without a valid token it redirects to `login.html?next=<page>` and returns there after login. A token the backend rejects, or one past its expiry, logs the user out.
+- The **Log out** button at the bottom of the sidebar clears the token. Logging out in one tab logs out the other open tabs too.
+
 Open the URL printed in the terminal. If the repository is already cloned, open the **Gym-Tracker** folder in VS Code and run `npm install` and `npm run dev` there.
 
 > An npm error saying `package.json` cannot be found means the terminal is in the wrong folder. Enter the cloned `Gym-Tracker` directory first.
@@ -140,32 +151,48 @@ Vite builds all eleven HTML entry points and shared assets into `dist/`. The pre
 
 ```text
 Gym-Tracker/
-├── index.html          # Dashboard shell
-├── workouts.html       # Workout-plan shell
-├── exercises.html      # Exercise-library shell
-├── gym-sessions.html   # Session shell
-├── water.html          # Hydration shell
-├── weight.html         # Body-weight shell
-├── statistics.html     # Statistics shell
-├── history.html        # Session-history shell
-├── goals.html          # Fitness-goal shell
-├── profile.html        # Profile shell
-├── settings.html       # Settings shell
-├── app.js              # Page rendering, forms, dialogs, and interactions
-├── model.js            # State, persistence, validation, and calculations
-├── muscles.js          # Exercise anatomy mappings and SVG muscle diagrams
-├── model.test.mjs      # Automated model tests
-├── app.css             # Interactive controls and appearance preferences
-├── features.css        # Shared forms, tables, and tracking layouts
-├── theme.css           # Shared color, material, and sizing rules
-├── styles.css          # Base styles
-├── workouts.css        # Workout layout styles
-├── exercises.css       # Exercise layout styles
-├── vite.config.mjs     # Eleven-page build configuration
-├── package.json        # Scripts and dependencies
-├── package-lock.json   # Locked dependencies
-├── LUCIDE-LICENSE.txt  # Icon license
-├── test.txt            # Initial repository workflow test file
+├── src/
+│   ├── pages/              # One HTML file per page (Vite root)
+│   │   ├── index.html          # Dashboard
+│   │   ├── workouts.html       # Workout plans
+│   │   ├── exercises.html      # Exercise library
+│   │   ├── gym-sessions.html   # Sessions
+│   │   ├── water.html          # Hydration
+│   │   ├── weight.html         # Body weight
+│   │   ├── statistics.html     # Statistics
+│   │   ├── history.html        # Session history
+│   │   ├── goals.html          # Fitness goals
+│   │   ├── profile.html        # Profile
+│   │   ├── settings.html       # Settings
+│   │   ├── login.html / .js    # Login form
+│   │   ├── register.html / .js # Registration form
+│   │   ├── workouts.css        # Workout page styles
+│   │   └── exercises.css       # Exercise page styles
+│   ├── components/
+│   │   ├── auth-form.js        # Field errors and busy state for login/register
+│   │   └── muscles.js          # Exercise anatomy mappings and SVG muscle diagrams
+│   ├── services/
+│   │   ├── model.js            # State, persistence, validation, and calculations
+│   │   ├── config.js           # Backend URL from VITE_API_URL
+│   │   ├── api.js              # Fetch client for the FastAPI backend
+│   │   ├── auth.js             # Register, login, logout, token checks
+│   │   └── guard.js            # Redirects logged-out users to Login
+│   ├── shared/
+│   │   └── styles/             # Shared UI styles used by every page
+│   │       ├── styles.css          # Base styles
+│   │       ├── theme.css           # Colors, materials, and sizing
+│   │       ├── features.css        # Forms, tables, and tracking layouts
+│   │       ├── app.css             # Interactive controls and appearance preferences
+│   │       └── auth.css            # Login and register pages
+│   └── app.js              # Page rendering, forms, dialogs, and interactions
+├── tests/
+│   └── model.test.mjs      # Automated model tests
+├── backend/                # FastAPI backend (see backend/README.md)
+├── vite.config.mjs         # Page build configuration
+├── package.json            # Scripts and dependencies
+├── package-lock.json       # Locked dependencies
+├── LUCIDE-LICENSE.txt      # Icon license
+├── test.txt                # Initial repository workflow test file
 └── README.md
 ```
 
@@ -176,16 +203,26 @@ npm test
 npm run build
 ```
 
-Model tests cover session snapshots, volume calculations, empty-session rejection, storage round trips, numeric validation, and calendar-week boundaries. Browser checks cover hydration persistence, plan creation, session completion and statistics, exercise search and creation, weight logging, goals, unit conversion, and saved appearance preferences. Exercise selection has also been checked in the browser to confirm that the muscle details and highlighted regions update together.
+`npm test` runs the model tests and the API-layer tests (`tests/api.test.mjs`: requests, error kinds, session expiry, error messages and service URLs, with `fetch` replaced by a fake). Model tests cover session snapshots, volume calculations, empty-session rejection, storage round trips, numeric validation, and calendar-week boundaries. Browser checks cover hydration persistence, plan creation, session completion and statistics, exercise search and creation, weight logging, goals, unit conversion, and saved appearance preferences. Exercise selection has also been checked in the browser to confirm that the muscle details and highlighted regions update together.
 
-## Next steps
+## Frontend status (Person 3)
 
-- Add a validated JSON import workflow.
-- Support different reps and loads for individual sets.
-- Add a backend, authentication, and cloud synchronization.
-- Complete broader accessibility and device testing.
+**Connected to the backend:** register, login and logout (with protected pages), dashboard, workout list, create/edit workout (individual sets with different reps or weight, "Last time" with "Repeat last time", best weight per exercise), workout detail, workout history (Load more without the old 100 limit), water tracking and weight tracking (add and remove entries), gym sessions (check-in / check-out), statistics (weekly totals, sets per muscle group, personal records), fitness goals (saved to the account, the same water goal on the Water page and dashboard), exercise library (list and add), and the account name on My profile.
 
-React, FastAPI, and PostgreSQL remain possible future technologies; the current implementation uses vanilla JavaScript and local browser storage.
+**Still browser-only:** units and other settings. The water and weight pages need the backend from `feature/tracking-backend` until it is merged into `main`.
+
+API code lives in `src/services/` (one file per area: `workouts.js`, `water.js`, `weight.js`, `gym.js`, `auth.js`). All requests go through `api.js`, error messages come from `errors.js`, and pages show loading / error / "Try again" states with `src/components/async-state.js`. The real backend test is recorded in [docs/real-backend-test.md](docs/real-backend-test.md).
+
+## Backend endpoints still needed
+
+| Needed for | Endpoint (suggestion) | Why |
+|---|---|---|
+| Water, weight, goals and individual sets on `main` | merge `feature/tracking-backend` into `main` | `/api/water`, `/api/weight`, `/api/goals`, `set_details` on workout exercises, history `offset`, gym `tz_offset` and the 142-exercise seed only exist on that branch. With an older backend, goals fall back to this browser, but saving individual sets fails (the old backend requires sets and reps) |
+| Settings page | `GET` / `PUT /api/users/me/settings` (units, week start, theme); `PUT /api/users/me/password` | First and last name are saved with `PUT /api/users/me`; email and password cannot be changed yet |
+| Exercise library page | `PUT` / `DELETE /api/exercises/{id}` and optional fields (equipment, description) | Exercises can be listed and created only |
+| Statistics beyond 200 workouts | `offset` on `GET /api/workouts` is enough; or a stats endpoint | Statistics read the latest 200 completed workouts |
+
+Frontend still to do (no new endpoint needed): settings page, and a bottom navigation bar for phones.
 
 ---
 
