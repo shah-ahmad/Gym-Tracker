@@ -113,37 +113,3 @@ def weekly_stats(
         sessions=len(sessions),
         total_minutes=sum(s.duration or 0 for s in sessions),
     )
-
-
-# TEMPORARY: one-off import of past sessions. Remove again after use.
-@router.post("/backfill", response_model=GymSessionResponse, status_code=status.HTTP_201_CREATED)
-def backfill_session(
-    body: dict,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Add a finished past session for the logged-in user (check_in and check_out as ISO timestamps)."""
-    try:
-        check_in = as_utc(datetime.fromisoformat(str(body["check_in"]).replace("Z", "+00:00")))
-        check_out = as_utc(datetime.fromisoformat(str(body["check_out"]).replace("Z", "+00:00")))
-    except (KeyError, ValueError):
-        raise HTTPException(status_code=422, detail="check_in and check_out must be ISO timestamps")
-    if check_out <= check_in or check_out - check_in > timedelta(hours=24) or check_out > datetime.now(timezone.utc):
-        raise HTTPException(status_code=422, detail="Invalid session times")
-    existing = (
-        db.query(GymSession)
-        .filter(GymSession.user_id == current_user.id, GymSession.check_in == check_in)
-        .first()
-    )
-    if existing:
-        return existing  # already imported
-    session = GymSession(
-        user_id=current_user.id,
-        check_in=check_in,
-        check_out=check_out,
-        duration=int((check_out - check_in).total_seconds() // 60),
-    )
-    db.add(session)
-    db.commit()
-    db.refresh(session)
-    return session
